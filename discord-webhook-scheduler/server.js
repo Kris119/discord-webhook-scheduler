@@ -5,11 +5,11 @@ const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
-const Database = require('better-sqlite3');
 const path = require('path');
 const crypto = require('crypto');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const fs = require('fs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,7 +29,6 @@ if (NODE_ENV === 'production' && !JWT_SECRET) {
   process.exit(1);
 }
 
-// Use provided secret or generate one (dev only)
 const jwtSecret = JWT_SECRET || crypto.randomBytes(64).toString('hex');
 
 // Initialize Stripe only if key exists
@@ -38,110 +37,60 @@ if (STRIPE_SECRET_KEY) {
   stripe = require('stripe')(STRIPE_SECRET_KEY);
 }
 
-// ============ DATABASE ============
+// ============ JSON FILE DATABASE ============
 
 const DATA_DIR = process.env.DATA_PATH ? path.dirname(process.env.DATA_PATH) : './data';
-const DB_PATH = path.join(DATA_DIR, 'dispatchify.db');
 
-const fs = require('fs');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
-const db = new Database(DB_PATH);
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
+const SCHEDULES_FILE = path.join(DATA_DIR, 'schedules.json');
+const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 
-// Create tables with security fields
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    email TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL,
-    plan TEXT DEFAULT 'free',
-    stripeCustomerId TEXT,
-    stripeSubscriptionId TEXT,
-    createdAt TEXT NOT NULL,
-    updatedAt TEXT NOT NULL,
-    failedLoginAttempts INTEGER DEFAULT 0,
-    lockedUntil TEXT,
-    lastLoginAt TEXT,
-    lastLoginIp TEXT,
-    passwordChangedAt TEXT,
-    emailVerified INTEGER DEFAULT 0,
-    verificationToken TEXT,
-    resetToken TEXT,
-    resetTokenExpires TEXT
-  );
-  
-  CREATE TABLE IF NOT EXISTS schedules (
-    id TEXT PRIMARY KEY,
-    userId TEXT NOT NULL,
-    webhookUrl TEXT NOT NULL,
-    content TEXT,
-    username TEXT,
-    avatarUrl TEXT,
-    embed TEXT,
-    scheduledTime TEXT NOT NULL,
-    repeat TEXT DEFAULT 'once',
-    timezone TEXT DEFAULT 'UTC',
-    status TEXT DEFAULT 'pending',
-    createdAt TEXT NOT NULL,
-    lastRun TEXT,
-    runCount INTEGER DEFAULT 0,
-    FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
-  );
-  
-  CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    userId TEXT NOT NULL,
-    token TEXT UNIQUE NOT NULL,
-    userAgent TEXT,
-    ip TEXT,
-    createdAt TEXT NOT NULL,
-    expiresAt TEXT NOT NULL,
-    FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
-  );
-  
-  CREATE TABLE IF NOT EXISTS audit_log (
-    id TEXT PRIMARY KEY,
-    userId TEXT,
-    action TEXT NOT NULL,
-    ip TEXT,
-    userAgent TEXT,
-    details TEXT,
-    createdAt TEXT NOT NULL
-  );
-  
-  CREATE INDEX IF NOT EXISTS idx_schedules_userId ON schedules(userId);
-  CREATE INDEX IF NOT EXISTS idx_schedules_status ON schedules(status);
-  CREATE INDEX IF NOT EXISTS idx_sessions_userId ON sessions(userId);
-  CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
-  CREATE INDEX IF NOT EXISTS idx_audit_userId ON audit_log(userId);
-`);
+// Database helpers
+function loadData(file) {
+  try {
+    if (fs.existsSync(file)) {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    }
+  } catch (err) {
+    console.error(`Error loading ${file}:`, err);
+  }
+  return [];
+}
 
-console.log('Database initialized with security tables');
+function saveData(file, data) {
+  try {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2));
+  } catch (err) {
+    console.error(`Error saving ${file}:`, err);
+  }
+}
+
+// In-memory data (loaded from files)
+let users = loadData(USERS_FILE);
+let sessions = loadData(SESSIONS_FILE);
+let schedules = loadData(SCHEDULES_FILE);
+let auditLog = loadData(AUDIT_FILE);
+
+console.log(`Database loaded: ${users.length} users, ${sessions.length} sessions, ${schedules.length} schedules`);
 
 // ============ SECURITY MIDDLEWARE ============
 
-// Helmet for security headers
 app.use(helmet({
-  contentSecurityPolicy: false, // Disable for API
+  contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false
 }));
 
-// Trust proxy for rate limiting behind Railway
 app.set('trust proxy', 1);
-
-// CORS - strict in production
-const allowedOrigins = NODE_ENV === 'production' 
-  ? [FRONTEND_URL, 'https://dispatchify.com', 'https://www.dispatchify.com']
-  : true;
 
 app.use(cors({
   origin: function(origin, callback) {
     if (!origin) return callback(null, true);
-    if (allowedOrigins === true) return callback(null, true);
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-    callback(new Error('Not allowed by CORS'));
+    callback(null, true);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -150,8 +99,8 @@ app.use(cors({
 
 // Rate limiters
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 attempts per window
+  windowMs: 15 * 60 * 1000,
+  max: 10,
   message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -159,32 +108,36 @@ const authLimiter = rateLimit({
 });
 
 const signupLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 5, // 5 signups per hour per IP
+  windowMs: 60 * 60 * 1000,
+  max: 5,
   message: { error: 'Too many accounts created. Please try again later.' }
 });
 
 const apiLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 60, // 60 requests per minute
+  windowMs: 60 * 1000,
+  max: 60,
   message: { error: 'Too many requests. Please slow down.' }
 });
 
 const scheduleLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 50, // 50 schedules per hour
+  windowMs: 60 * 60 * 1000,
+  max: 50,
   message: { error: 'Schedule limit reached. Please try again later.' }
 });
 
-// Apply API rate limiter to all routes
+const resetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  message: { error: 'Too many reset requests. Please try again later.' }
+});
+
 app.use('/api/', apiLimiter);
 
-// Parse JSON for all routes except Stripe webhook
 app.use((req, res, next) => {
   if (req.originalUrl === '/api/stripe/webhook') {
     next();
   } else {
-    express.json({ limit: '10kb' })(req, res, next); // Limit body size
+    express.json({ limit: '10kb' })(req, res, next);
   }
 });
 
@@ -192,44 +145,38 @@ app.use(cookieParser());
 
 // ============ SECURITY HELPERS ============
 
-// Audit logging
-function auditLog(userId, action, req, details = null) {
+function audit(userId, action, req, details = null) {
   try {
-    db.prepare(`
-      INSERT INTO audit_log (id, userId, action, ip, userAgent, details, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      uuidv4(),
+    auditLog.push({
+      id: uuidv4(),
       userId,
       action,
-      getClientIp(req),
-      req.headers['user-agent']?.substring(0, 500) || 'unknown',
-      details ? JSON.stringify(details) : null,
-      new Date().toISOString()
-    );
+      ip: getClientIp(req),
+      userAgent: (req.headers?.['user-agent'] || 'unknown').substring(0, 500),
+      details,
+      createdAt: new Date().toISOString()
+    });
+    // Keep only last 1000 entries
+    if (auditLog.length > 1000) auditLog = auditLog.slice(-1000);
+    saveData(AUDIT_FILE, auditLog);
   } catch (err) {
     console.error('Audit log error:', err);
   }
 }
 
-// Get real client IP
 function getClientIp(req) {
   return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || 
          req.headers['x-real-ip'] || 
          req.connection?.remoteAddress ||
-         req.ip ||
-         'unknown';
+         req.ip || 'unknown';
 }
 
-// Validate email format
 function isValidEmail(email) {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   return emailRegex.test(email) && email.length <= 254;
 }
 
-// Validate password strength
 function isStrongPassword(password) {
-  // At least 8 chars, 1 uppercase, 1 lowercase, 1 number
   if (password.length < 8) return { valid: false, message: 'Password must be at least 8 characters' };
   if (password.length > 128) return { valid: false, message: 'Password too long' };
   if (!/[a-z]/.test(password)) return { valid: false, message: 'Password must contain a lowercase letter' };
@@ -238,50 +185,42 @@ function isStrongPassword(password) {
   return { valid: true };
 }
 
-// Check if account is locked
 function isAccountLocked(user) {
   if (!user.lockedUntil) return false;
   return new Date(user.lockedUntil) > new Date();
 }
 
-// Lock account after failed attempts
 function handleFailedLogin(user, req) {
   const attempts = (user.failedLoginAttempts || 0) + 1;
   let lockedUntil = null;
   
-  // Progressive lockout
   if (attempts >= 10) {
-    lockedUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
+    lockedUntil = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   } else if (attempts >= 5) {
-    lockedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 minutes
+    lockedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
   }
   
-  db.prepare('UPDATE users SET failedLoginAttempts = ?, lockedUntil = ? WHERE id = ?')
-    .run(attempts, lockedUntil, user.id);
+  user.failedLoginAttempts = attempts;
+  user.lockedUntil = lockedUntil;
+  saveData(USERS_FILE, users);
   
-  auditLog(user.id, 'LOGIN_FAILED', req, { attempts });
+  audit(user.id, 'LOGIN_FAILED', req, { attempts });
   
   return { attempts, lockedUntil };
 }
 
-// Reset failed attempts on successful login
 function handleSuccessfulLogin(user, req) {
-  const now = new Date().toISOString();
-  db.prepare('UPDATE users SET failedLoginAttempts = 0, lockedUntil = NULL, lastLoginAt = ?, lastLoginIp = ? WHERE id = ?')
-    .run(now, getClientIp(req), user.id);
+  user.failedLoginAttempts = 0;
+  user.lockedUntil = null;
+  user.lastLoginAt = new Date().toISOString();
+  user.lastLoginIp = getClientIp(req);
+  saveData(USERS_FILE, users);
   
-  auditLog(user.id, 'LOGIN_SUCCESS', req);
+  audit(user.id, 'LOGIN_SUCCESS', req);
 }
 
-// Generate secure token
 function generateSecureToken() {
   return crypto.randomBytes(32).toString('hex');
-}
-
-// Sanitize user object for response (remove sensitive fields)
-function sanitizeUser(user) {
-  const { password, resetToken, resetTokenExpires, verificationToken, failedLoginAttempts, lockedUntil, ...safe } = user;
-  return safe;
 }
 
 // ============ AUTH MIDDLEWARE ============
@@ -296,21 +235,19 @@ function authenticate(req, res, next) {
   try {
     const decoded = jwt.verify(token, jwtSecret);
     
-    // Check if session exists and is valid
-    const session = db.prepare('SELECT * FROM sessions WHERE token = ? AND userId = ?')
-      .get(token, decoded.id);
+    const session = sessions.find(s => s.token === token && s.userId === decoded.id);
     
     if (!session) {
       return res.status(401).json({ error: 'Session expired' });
     }
     
     if (new Date(session.expiresAt) < new Date()) {
-      db.prepare('DELETE FROM sessions WHERE id = ?').run(session.id);
+      sessions = sessions.filter(s => s.id !== session.id);
+      saveData(SESSIONS_FILE, sessions);
       return res.status(401).json({ error: 'Session expired' });
     }
     
-    // Check if user still exists and is not locked
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.id);
+    const user = users.find(u => u.id === decoded.id);
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
     }
@@ -331,10 +268,10 @@ function authenticate(req, res, next) {
 }
 
 function requirePro(req, res, next) {
-  const user = db.prepare('SELECT plan FROM users WHERE id = ?').get(req.user.id);
+  const user = users.find(u => u.id === req.user.id);
   
   if (!user || user.plan !== 'pro') {
-    auditLog(req.user.id, 'PRO_ACCESS_DENIED', req);
+    audit(req.user.id, 'PRO_ACCESS_DENIED', req);
     return res.status(403).json({ error: 'Pro plan required' });
   }
   
@@ -343,12 +280,10 @@ function requirePro(req, res, next) {
 
 // ============ AUTH ROUTES ============
 
-// Sign up
 app.post('/api/auth/signup', signupLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
     
-    // Validate inputs
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password required' });
     }
@@ -364,43 +299,56 @@ app.post('/api/auth/signup', signupLimiter, async (req, res) => {
       return res.status(400).json({ error: passwordCheck.message });
     }
     
-    // Check if email exists
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail);
+    const existing = users.find(u => u.email === cleanEmail);
     if (existing) {
-      // Don't reveal if email exists - timing attack prevention
-      await bcrypt.hash(password, 12); // Same time as real hash
+      await bcrypt.hash(password, 12);
       return res.status(400).json({ error: 'Unable to create account' });
     }
     
-    // Hash password with strong cost factor
     const hashedPassword = await bcrypt.hash(password, 12);
-    
-    // Create user
     const userId = uuidv4();
     const now = new Date().toISOString();
-    const verificationToken = generateSecureToken();
     
-    db.prepare(`
-      INSERT INTO users (id, email, password, plan, createdAt, updatedAt, verificationToken, passwordChangedAt)
-      VALUES (?, ?, ?, 'free', ?, ?, ?, ?)
-    `).run(userId, cleanEmail, hashedPassword, now, now, verificationToken, now);
+    const newUser = {
+      id: userId,
+      email: cleanEmail,
+      password: hashedPassword,
+      plan: 'free',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      createdAt: now,
+      updatedAt: now,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+      lastLoginAt: now,
+      lastLoginIp: getClientIp(req),
+      passwordChangedAt: now,
+      resetToken: null,
+      resetTokenExpires: null
+    };
     
-    // Create session
+    users.push(newUser);
+    saveData(USERS_FILE, users);
+    
     const token = jwt.sign(
       { id: userId, email: cleanEmail, iat: Math.floor(Date.now() / 1000) },
       jwtSecret,
-      { expiresIn: '7d' } // Shorter expiry for security
+      { expiresIn: '7d' }
     );
     
-    const sessionId = uuidv4();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const session = {
+      id: uuidv4(),
+      userId,
+      token,
+      userAgent: (req.headers['user-agent'] || '').substring(0, 500),
+      ip: getClientIp(req),
+      createdAt: now,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+    };
     
-    db.prepare(`
-      INSERT INTO sessions (id, userId, token, userAgent, ip, createdAt, expiresAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(sessionId, userId, token, req.headers['user-agent']?.substring(0, 500), getClientIp(req), now, expiresAt);
+    sessions.push(session);
+    saveData(SESSIONS_FILE, sessions);
     
-    // Set secure cookie
     res.cookie('token', token, {
       httpOnly: true,
       secure: NODE_ENV === 'production',
@@ -409,7 +357,7 @@ app.post('/api/auth/signup', signupLimiter, async (req, res) => {
       path: '/'
     });
     
-    auditLog(userId, 'SIGNUP', req);
+    audit(userId, 'SIGNUP', req);
     
     res.json({ 
       success: true, 
@@ -421,7 +369,6 @@ app.post('/api/auth/signup', signupLimiter, async (req, res) => {
   }
 });
 
-// Login
 app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -431,17 +378,13 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
     }
     
     const cleanEmail = email.toLowerCase().trim();
-    
-    // Find user
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
+    const user = users.find(u => u.email === cleanEmail);
     
     if (!user) {
-      // Timing attack prevention - still hash even if user doesn't exist
       await bcrypt.hash(password, 12);
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     
-    // Check if account is locked
     if (isAccountLocked(user)) {
       const lockTime = new Date(user.lockedUntil);
       const minutesLeft = Math.ceil((lockTime - new Date()) / 60000);
@@ -450,7 +393,6 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       });
     }
     
-    // Check password
     const validPassword = await bcrypt.compare(password, user.password);
     
     if (!validPassword) {
@@ -465,13 +407,8 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
     
-    // Success - reset failed attempts
     handleSuccessfulLogin(user, req);
     
-    // Invalidate old sessions (optional - for single session per user)
-    // db.prepare('DELETE FROM sessions WHERE userId = ?').run(user.id);
-    
-    // Create new session
     const token = jwt.sign(
       { id: user.id, email: user.email, iat: Math.floor(Date.now() / 1000) },
       jwtSecret,
@@ -479,13 +416,18 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
     );
     
     const now = new Date().toISOString();
-    const sessionId = uuidv4();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const session = {
+      id: uuidv4(),
+      userId: user.id,
+      token,
+      userAgent: (req.headers['user-agent'] || '').substring(0, 500),
+      ip: getClientIp(req),
+      createdAt: now,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+    };
     
-    db.prepare(`
-      INSERT INTO sessions (id, userId, token, userAgent, ip, createdAt, expiresAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(sessionId, user.id, token, req.headers['user-agent']?.substring(0, 500), getClientIp(req), now, expiresAt);
+    sessions.push(session);
+    saveData(SESSIONS_FILE, sessions);
     
     res.cookie('token', token, {
       httpOnly: true,
@@ -505,13 +447,12 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
   }
 });
 
-// Logout
 app.post('/api/auth/logout', authenticate, (req, res) => {
   try {
-    // Delete current session
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(req.cookies.token);
+    sessions = sessions.filter(s => s.token !== req.cookies.token);
+    saveData(SESSIONS_FILE, sessions);
     
-    auditLog(req.user.id, 'LOGOUT', req);
+    audit(req.user.id, 'LOGOUT', req);
     
     res.clearCookie('token', { path: '/' });
     res.json({ success: true });
@@ -521,39 +462,45 @@ app.post('/api/auth/logout', authenticate, (req, res) => {
   }
 });
 
-// Logout all sessions
 app.post('/api/auth/logout-all', authenticate, (req, res) => {
   try {
-    const result = db.prepare('DELETE FROM sessions WHERE userId = ?').run(req.user.id);
+    const count = sessions.filter(s => s.userId === req.user.id).length;
+    sessions = sessions.filter(s => s.userId !== req.user.id);
+    saveData(SESSIONS_FILE, sessions);
     
-    auditLog(req.user.id, 'LOGOUT_ALL', req, { sessions: result.changes });
+    audit(req.user.id, 'LOGOUT_ALL', req, { sessions: count });
     
     res.clearCookie('token', { path: '/' });
-    res.json({ success: true, sessionsRevoked: result.changes });
+    res.json({ success: true, sessionsRevoked: count });
   } catch (err) {
     console.error('Logout all error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 });
 
-// Get current user
 app.get('/api/auth/me', authenticate, (req, res) => {
   try {
-    const user = db.prepare('SELECT id, email, plan, createdAt, lastLoginAt FROM users WHERE id = ?')
-      .get(req.user.id);
+    const user = users.find(u => u.id === req.user.id);
     
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
     
-    res.json({ user });
+    res.json({ 
+      user: { 
+        id: user.id, 
+        email: user.email, 
+        plan: user.plan, 
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt
+      }
+    });
   } catch (err) {
     console.error('Get user error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 });
 
-// Change password
 app.post('/api/auth/change-password', authenticate, authLimiter, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -567,25 +514,25 @@ app.post('/api/auth/change-password', authenticate, authLimiter, async (req, res
       return res.status(400).json({ error: passwordCheck.message });
     }
     
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const user = users.find(u => u.id === req.user.id);
     
     const validPassword = await bcrypt.compare(currentPassword, user.password);
     if (!validPassword) {
-      auditLog(req.user.id, 'PASSWORD_CHANGE_FAILED', req);
+      audit(req.user.id, 'PASSWORD_CHANGE_FAILED', req);
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
     
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
-    const now = new Date().toISOString();
+    user.password = await bcrypt.hash(newPassword, 12);
+    user.passwordChangedAt = new Date().toISOString();
+    user.updatedAt = new Date().toISOString();
+    saveData(USERS_FILE, users);
     
-    db.prepare('UPDATE users SET password = ?, passwordChangedAt = ?, updatedAt = ? WHERE id = ?')
-      .run(hashedPassword, now, now, req.user.id);
+    // Invalidate other sessions
+    const currentToken = req.cookies.token;
+    sessions = sessions.filter(s => s.userId !== req.user.id || s.token === currentToken);
+    saveData(SESSIONS_FILE, sessions);
     
-    // Invalidate all other sessions
-    db.prepare('DELETE FROM sessions WHERE userId = ? AND token != ?')
-      .run(req.user.id, req.cookies.token);
-    
-    auditLog(req.user.id, 'PASSWORD_CHANGED', req);
+    audit(req.user.id, 'PASSWORD_CHANGED', req);
     
     res.json({ success: true });
   } catch (err) {
@@ -594,60 +541,7 @@ app.post('/api/auth/change-password', authenticate, authLimiter, async (req, res
   }
 });
 
-// Get active sessions
-app.get('/api/auth/sessions', authenticate, (req, res) => {
-  try {
-    const sessions = db.prepare(`
-      SELECT id, userAgent, ip, createdAt, expiresAt 
-      FROM sessions 
-      WHERE userId = ? AND expiresAt > ?
-      ORDER BY createdAt DESC
-    `).all(req.user.id, new Date().toISOString());
-    
-    // Mark current session
-    const currentToken = req.cookies.token;
-    const currentSession = db.prepare('SELECT id FROM sessions WHERE token = ?').get(currentToken);
-    
-    const sessionsWithCurrent = sessions.map(s => ({
-      ...s,
-      current: s.id === currentSession?.id
-    }));
-    
-    res.json({ sessions: sessionsWithCurrent });
-  } catch (err) {
-    console.error('Get sessions error:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Revoke specific session
-app.delete('/api/auth/sessions/:sessionId', authenticate, (req, res) => {
-  try {
-    const result = db.prepare('DELETE FROM sessions WHERE id = ? AND userId = ?')
-      .run(req.params.sessionId, req.user.id);
-    
-    if (result.changes === 0) {
-      return res.status(404).json({ error: 'Session not found' });
-    }
-    
-    auditLog(req.user.id, 'SESSION_REVOKED', req, { sessionId: req.params.sessionId });
-    
-    res.json({ success: true });
-  } catch (err) {
-    console.error('Revoke session error:', err);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// ============ PASSWORD RESET ============
-
-// Request password reset
-const resetLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 3, // 3 reset requests per hour per IP
-  message: { error: 'Too many reset requests. Please try again later.' }
-});
-
+// Password reset routes
 app.post('/api/auth/forgot-password', resetLimiter, async (req, res) => {
   try {
     const { email } = req.body;
@@ -657,48 +551,35 @@ app.post('/api/auth/forgot-password', resetLimiter, async (req, res) => {
     }
     
     const cleanEmail = email.toLowerCase().trim();
-    
-    // Always return success to prevent email enumeration
     const successResponse = { 
       success: true, 
       message: 'If an account exists with this email, you will receive reset instructions.' 
     };
     
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(cleanEmail);
+    const user = users.find(u => u.email === cleanEmail);
     
     if (!user) {
-      // Simulate delay to prevent timing attacks
       await new Promise(resolve => setTimeout(resolve, 100 + Math.random() * 200));
       return res.json(successResponse);
     }
     
-    // Check if there's already a valid reset token (prevent spam)
     if (user.resetTokenExpires && new Date(user.resetTokenExpires) > new Date()) {
-      // Token still valid, don't generate new one but return success
       return res.json(successResponse);
     }
     
-    // Generate secure reset token
     const rawToken = crypto.randomBytes(32).toString('hex');
-    
-    // Store HASHED token in DB (so if DB is leaked, tokens are useless)
     const hashedToken = crypto.createHash('sha256').update(rawToken).digest('hex');
-    
-    // Short expiry: 15 minutes
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
     
-    db.prepare('UPDATE users SET resetToken = ?, resetTokenExpires = ?, updatedAt = ? WHERE id = ?')
-      .run(hashedToken, expiresAt, new Date().toISOString(), user.id);
+    user.resetToken = hashedToken;
+    user.resetTokenExpires = expiresAt;
+    user.updatedAt = new Date().toISOString();
+    saveData(USERS_FILE, users);
     
-    auditLog(user.id, 'PASSWORD_RESET_REQUESTED', req);
+    audit(user.id, 'PASSWORD_RESET_REQUESTED', req);
     
-    // In production, send email here with the raw token
-    // For now, log it (remove in production!)
     console.log(`[DEV] Password reset token for ${cleanEmail}: ${rawToken}`);
     console.log(`[DEV] Reset link: ${FRONTEND_URL}?reset=${rawToken}`);
-    
-    // TODO: Integrate email service (SendGrid, AWS SES, etc.)
-    // await sendResetEmail(user.email, rawToken);
     
     res.json(successResponse);
   } catch (err) {
@@ -707,7 +588,6 @@ app.post('/api/auth/forgot-password', resetLimiter, async (req, res) => {
   }
 });
 
-// Verify reset token (check if valid before showing reset form)
 app.post('/api/auth/verify-reset-token', async (req, res) => {
   try {
     const { token } = req.body;
@@ -716,13 +596,12 @@ app.post('/api/auth/verify-reset-token', async (req, res) => {
       return res.status(400).json({ error: 'Invalid token' });
     }
     
-    // Hash the provided token to compare with stored hash
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    
-    const user = db.prepare(`
-      SELECT id FROM users 
-      WHERE resetToken = ? AND resetTokenExpires > ?
-    `).get(hashedToken, new Date().toISOString());
+    const user = users.find(u => 
+      u.resetToken === hashedToken && 
+      u.resetTokenExpires && 
+      new Date(u.resetTokenExpires) > new Date()
+    );
     
     if (!user) {
       return res.status(400).json({ error: 'Invalid or expired reset token' });
@@ -735,7 +614,6 @@ app.post('/api/auth/verify-reset-token', async (req, res) => {
   }
 });
 
-// Reset password with token
 app.post('/api/auth/reset-password', resetLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body;
@@ -753,40 +631,33 @@ app.post('/api/auth/reset-password', resetLimiter, async (req, res) => {
       return res.status(400).json({ error: passwordCheck.message });
     }
     
-    // Hash the provided token to compare with stored hash
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
-    
-    const user = db.prepare(`
-      SELECT * FROM users 
-      WHERE resetToken = ? AND resetTokenExpires > ?
-    `).get(hashedToken, new Date().toISOString());
+    const user = users.find(u => 
+      u.resetToken === hashedToken && 
+      u.resetTokenExpires && 
+      new Date(u.resetTokenExpires) > new Date()
+    );
     
     if (!user) {
-      auditLog(null, 'PASSWORD_RESET_FAILED_INVALID_TOKEN', req);
+      audit(null, 'PASSWORD_RESET_FAILED_INVALID_TOKEN', req);
       return res.status(400).json({ error: 'Invalid or expired reset token' });
     }
     
-    // Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword, 12);
     const now = new Date().toISOString();
+    user.password = await bcrypt.hash(newPassword, 12);
+    user.resetToken = null;
+    user.resetTokenExpires = null;
+    user.passwordChangedAt = now;
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = null;
+    user.updatedAt = now;
+    saveData(USERS_FILE, users);
     
-    // Update password and INVALIDATE token (one-time use)
-    db.prepare(`
-      UPDATE users SET 
-        password = ?, 
-        resetToken = NULL, 
-        resetTokenExpires = NULL, 
-        passwordChangedAt = ?,
-        failedLoginAttempts = 0,
-        lockedUntil = NULL,
-        updatedAt = ?
-      WHERE id = ?
-    `).run(hashedPassword, now, now, user.id);
+    // Invalidate all sessions
+    sessions = sessions.filter(s => s.userId !== user.id);
+    saveData(SESSIONS_FILE, sessions);
     
-    // Invalidate ALL existing sessions (force re-login)
-    db.prepare('DELETE FROM sessions WHERE userId = ?').run(user.id);
-    
-    auditLog(user.id, 'PASSWORD_RESET_SUCCESS', req);
+    audit(user.id, 'PASSWORD_RESET_SUCCESS', req);
     
     res.json({ success: true, message: 'Password reset successfully. Please log in.' });
   } catch (err) {
@@ -795,7 +666,46 @@ app.post('/api/auth/reset-password', resetLimiter, async (req, res) => {
   }
 });
 
-// Delete account
+app.get('/api/auth/sessions', authenticate, (req, res) => {
+  try {
+    const userSessions = sessions
+      .filter(s => s.userId === req.user.id && new Date(s.expiresAt) > new Date())
+      .map(s => ({
+        id: s.id,
+        userAgent: s.userAgent,
+        ip: s.ip,
+        createdAt: s.createdAt,
+        expiresAt: s.expiresAt,
+        current: s.token === req.cookies.token
+      }));
+    
+    res.json({ sessions: userSessions });
+  } catch (err) {
+    console.error('Get sessions error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.delete('/api/auth/sessions/:sessionId', authenticate, (req, res) => {
+  try {
+    const idx = sessions.findIndex(s => s.id === req.params.sessionId && s.userId === req.user.id);
+    
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    
+    sessions.splice(idx, 1);
+    saveData(SESSIONS_FILE, sessions);
+    
+    audit(req.user.id, 'SESSION_REVOKED', req, { sessionId: req.params.sessionId });
+    
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Revoke session error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.delete('/api/auth/account', authenticate, async (req, res) => {
   try {
     const { password } = req.body;
@@ -804,15 +714,14 @@ app.delete('/api/auth/account', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Password required to delete account' });
     }
     
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const user = users.find(u => u.id === req.user.id);
     
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
-      auditLog(req.user.id, 'ACCOUNT_DELETE_FAILED', req);
+      audit(req.user.id, 'ACCOUNT_DELETE_FAILED', req);
       return res.status(401).json({ error: 'Incorrect password' });
     }
     
-    // Cancel Stripe subscription if exists
     if (stripe && user.stripeSubscriptionId) {
       try {
         await stripe.subscriptions.cancel(user.stripeSubscriptionId);
@@ -821,12 +730,18 @@ app.delete('/api/auth/account', authenticate, async (req, res) => {
       }
     }
     
-    // Delete user data
-    db.prepare('DELETE FROM schedules WHERE userId = ?').run(req.user.id);
-    db.prepare('DELETE FROM sessions WHERE userId = ?').run(req.user.id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(req.user.id);
+    const userId = req.user.id;
+    const userEmail = user.email;
     
-    auditLog(null, 'ACCOUNT_DELETED', req, { deletedUserId: req.user.id, email: user.email });
+    users = users.filter(u => u.id !== userId);
+    sessions = sessions.filter(s => s.userId !== userId);
+    schedules = schedules.filter(s => s.userId !== userId);
+    
+    saveData(USERS_FILE, users);
+    saveData(SESSIONS_FILE, sessions);
+    saveData(SCHEDULES_FILE, schedules);
+    
+    audit(null, 'ACCOUNT_DELETED', req, { deletedUserId: userId, email: userEmail });
     
     res.clearCookie('token', { path: '/' });
     res.json({ success: true });
@@ -844,7 +759,7 @@ app.post('/api/stripe/checkout', authenticate, async (req, res) => {
   }
   
   try {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const user = users.find(u => u.id === req.user.id);
     
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
@@ -863,8 +778,9 @@ app.post('/api/stripe/checkout', authenticate, async (req, res) => {
       });
       customerId = customer.id;
       
-      db.prepare('UPDATE users SET stripeCustomerId = ?, updatedAt = ? WHERE id = ?')
-        .run(customerId, new Date().toISOString(), user.id);
+      user.stripeCustomerId = customerId;
+      user.updatedAt = new Date().toISOString();
+      saveData(USERS_FILE, users);
     }
     
     const session = await stripe.checkout.sessions.create({
@@ -880,7 +796,7 @@ app.post('/api/stripe/checkout', authenticate, async (req, res) => {
       metadata: { userId: user.id }
     });
     
-    auditLog(user.id, 'STRIPE_CHECKOUT_CREATED', req);
+    audit(user.id, 'STRIPE_CHECKOUT_CREATED', req);
     
     res.json({ url: session.url });
   } catch (err) {
@@ -912,10 +828,15 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       const userId = session.metadata?.userId;
       
       if (userId) {
-        db.prepare('UPDATE users SET plan = ?, stripeSubscriptionId = ?, updatedAt = ? WHERE id = ?')
-          .run('pro', session.subscription, now, userId);
-        auditLog(userId, 'UPGRADED_TO_PRO', { ip: 'stripe-webhook' }, { subscriptionId: session.subscription });
-        console.log(`User ${userId} upgraded to Pro`);
+        const user = users.find(u => u.id === userId);
+        if (user) {
+          user.plan = 'pro';
+          user.stripeSubscriptionId = session.subscription;
+          user.updatedAt = now;
+          saveData(USERS_FILE, users);
+          audit(userId, 'UPGRADED_TO_PRO', { ip: 'stripe-webhook' }, { subscriptionId: session.subscription });
+          console.log(`User ${userId} upgraded to Pro`);
+        }
       }
       break;
     }
@@ -924,11 +845,13 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       const subscription = event.data.object;
       const customerId = subscription.customer;
       
-      const user = db.prepare('SELECT id FROM users WHERE stripeCustomerId = ?').get(customerId);
+      const user = users.find(u => u.stripeCustomerId === customerId);
       if (user) {
-        db.prepare('UPDATE users SET plan = ?, stripeSubscriptionId = NULL, updatedAt = ? WHERE stripeCustomerId = ?')
-          .run('free', now, customerId);
-        auditLog(user.id, 'SUBSCRIPTION_CANCELLED', { ip: 'stripe-webhook' });
+        user.plan = 'free';
+        user.stripeSubscriptionId = null;
+        user.updatedAt = now;
+        saveData(USERS_FILE, users);
+        audit(user.id, 'SUBSCRIPTION_CANCELLED', { ip: 'stripe-webhook' });
         console.log(`User ${user.id} subscription cancelled`);
       }
       break;
@@ -938,9 +861,9 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       const invoice = event.data.object;
       const customerId = invoice.customer;
       
-      const user = db.prepare('SELECT id FROM users WHERE stripeCustomerId = ?').get(customerId);
+      const user = users.find(u => u.stripeCustomerId === customerId);
       if (user) {
-        auditLog(user.id, 'PAYMENT_FAILED', { ip: 'stripe-webhook' });
+        audit(user.id, 'PAYMENT_FAILED', { ip: 'stripe-webhook' });
         console.log(`Payment failed for user ${user.id}`);
       }
       break;
@@ -956,7 +879,7 @@ app.post('/api/stripe/portal', authenticate, async (req, res) => {
   }
   
   try {
-    const user = db.prepare('SELECT stripeCustomerId FROM users WHERE id = ?').get(req.user.id);
+    const user = users.find(u => u.id === req.user.id);
     
     if (!user?.stripeCustomerId) {
       return res.status(400).json({ error: 'No subscription found' });
@@ -967,7 +890,7 @@ app.post('/api/stripe/portal', authenticate, async (req, res) => {
       return_url: FRONTEND_URL
     });
     
-    auditLog(req.user.id, 'STRIPE_PORTAL_ACCESSED', req);
+    audit(req.user.id, 'STRIPE_PORTAL_ACCESSED', req);
     
     res.json({ url: session.url });
   } catch (err) {
@@ -1005,7 +928,6 @@ function processVariables(text) {
 
 async function sendToDiscord(schedule) {
   const { webhookUrl, content, username, avatarUrl, embed } = schedule;
-  const embedObj = embed ? JSON.parse(embed) : null;
   
   const processedContent = processVariables(content);
   
@@ -1023,15 +945,15 @@ async function sendToDiscord(schedule) {
     payload.avatar_url = avatarUrl;
   }
   
-  if (embedObj && (embedObj.title || embedObj.description)) {
+  if (embed && (embed.title || embed.description)) {
     const embedPayload = {
-      color: embedObj.color ? parseInt(embedObj.color.replace('#', ''), 16) : 5793266
+      color: embed.color ? parseInt(embed.color.replace('#', ''), 16) : 5793266
     };
     
-    if (embedObj.title) embedPayload.title = processVariables(embedObj.title);
-    if (embedObj.description) embedPayload.description = processVariables(embedObj.description);
-    if (embedObj.footer) embedPayload.footer = { text: processVariables(embedObj.footer) };
-    if (embedObj.image) embedPayload.image = { url: embedObj.image };
+    if (embed.title) embedPayload.title = processVariables(embed.title);
+    if (embed.description) embedPayload.description = processVariables(embed.description);
+    if (embed.footer) embedPayload.footer = { text: processVariables(embed.footer) };
+    if (embed.image) embedPayload.image = { url: embed.image };
     
     payload.embeds = [embedPayload];
   }
@@ -1050,36 +972,23 @@ async function sendToDiscord(schedule) {
   }
 }
 
-// Health check (public)
 app.get('/', (req, res) => {
-  const scheduleCount = db.prepare('SELECT COUNT(*) as count FROM schedules WHERE status = ?').get('pending');
+  const pendingCount = schedules.filter(s => s.status === 'pending').length;
   res.json({ 
     status: 'ok', 
-    schedules: scheduleCount.count,
+    schedules: pendingCount,
     time: new Date().toISOString()
   });
 });
 
-// Create scheduled message
 app.post('/api/schedule', authenticate, requirePro, scheduleLimiter, (req, res) => {
   try {
-    const { 
-      webhookUrl, 
-      content, 
-      username, 
-      avatarUrl, 
-      embed,
-      scheduledTime,
-      repeat,
-      timezone
-    } = req.body;
+    const { webhookUrl, content, username, avatarUrl, embed, scheduledTime, repeat, timezone } = req.body;
     
-    // Validate webhook URL
     if (!webhookUrl || !webhookUrl.includes('discord.com/api/webhooks/')) {
       return res.status(400).json({ error: 'Invalid webhook URL' });
     }
     
-    // Validate URL format
     try {
       new URL(webhookUrl);
     } catch {
@@ -1090,7 +999,6 @@ app.post('/api/schedule', authenticate, requirePro, scheduleLimiter, (req, res) 
       return res.status(400).json({ error: 'Scheduled time required' });
     }
     
-    // Validate content length
     if (content && content.length > 2000) {
       return res.status(400).json({ error: 'Content exceeds 2000 characters' });
     }
@@ -1099,47 +1007,40 @@ app.post('/api/schedule', authenticate, requirePro, scheduleLimiter, (req, res) 
       return res.status(400).json({ error: 'Message content or embed required' });
     }
     
-    // Validate repeat value
     const validRepeats = ['once', 'hourly', 'daily', 'weekly'];
     if (repeat && !validRepeats.includes(repeat)) {
       return res.status(400).json({ error: 'Invalid repeat value' });
     }
     
-    // Check schedule limit per user
-    const userSchedules = db.prepare('SELECT COUNT(*) as count FROM schedules WHERE userId = ? AND status = ?')
-      .get(req.user.id, 'pending');
-    
-    if (userSchedules.count >= 50) {
+    const userSchedules = schedules.filter(s => s.userId === req.user.id && s.status === 'pending');
+    if (userSchedules.length >= 50) {
       return res.status(400).json({ error: 'Maximum 50 active schedules allowed' });
     }
     
     const id = uuidv4();
     const now = new Date().toISOString();
     
-    db.prepare(`
-      INSERT INTO schedules (id, userId, webhookUrl, content, username, avatarUrl, embed, scheduledTime, repeat, timezone, status, createdAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-    `).run(
+    const schedule = {
       id,
-      req.user.id,
+      userId: req.user.id,
       webhookUrl,
-      content || '',
-      (username || '').substring(0, 80),
-      avatarUrl || '',
-      embed ? JSON.stringify(embed) : null,
-      new Date(scheduledTime).toISOString(),
-      repeat || 'once',
-      timezone || 'UTC',
-      now
-    );
+      content: content || '',
+      username: (username || '').substring(0, 80),
+      avatarUrl: avatarUrl || '',
+      embed: embed || null,
+      scheduledTime: new Date(scheduledTime).toISOString(),
+      repeat: repeat || 'once',
+      timezone: timezone || 'UTC',
+      status: 'pending',
+      createdAt: now,
+      lastRun: null,
+      runCount: 0
+    };
     
-    const schedule = db.prepare('SELECT * FROM schedules WHERE id = ?').get(id);
+    schedules.push(schedule);
+    saveData(SCHEDULES_FILE, schedules);
     
-    if (schedule.embed) {
-      schedule.embed = JSON.parse(schedule.embed);
-    }
-    
-    auditLog(req.user.id, 'SCHEDULE_CREATED', req, { scheduleId: id });
+    audit(req.user.id, 'SCHEDULE_CREATED', req, { scheduleId: id });
     
     res.json({ success: true, schedule });
   } catch (err) {
@@ -1148,40 +1049,25 @@ app.post('/api/schedule', authenticate, requirePro, scheduleLimiter, (req, res) 
   }
 });
 
-// Get user's schedules
 app.get('/api/schedules', authenticate, requirePro, (req, res) => {
   try {
-    const schedules = db.prepare(`
-      SELECT * FROM schedules 
-      WHERE userId = ? AND status = 'pending'
-      ORDER BY scheduledTime ASC
-    `).all(req.user.id);
+    const userSchedules = schedules
+      .filter(s => s.userId === req.user.id && s.status === 'pending')
+      .sort((a, b) => new Date(a.scheduledTime) - new Date(b.scheduledTime));
     
-    schedules.forEach(s => {
-      if (s.embed) {
-        s.embed = JSON.parse(s.embed);
-      }
-    });
-    
-    res.json({ schedules });
+    res.json({ schedules: userSchedules });
   } catch (err) {
     console.error('Get schedules error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 });
 
-// Get single schedule
 app.get('/api/schedule/:id', authenticate, (req, res) => {
   try {
-    const schedule = db.prepare('SELECT * FROM schedules WHERE id = ? AND userId = ?')
-      .get(req.params.id, req.user.id);
+    const schedule = schedules.find(s => s.id === req.params.id && s.userId === req.user.id);
     
     if (!schedule) {
       return res.status(404).json({ error: 'Schedule not found' });
-    }
-    
-    if (schedule.embed) {
-      schedule.embed = JSON.parse(schedule.embed);
     }
     
     res.json({ schedule });
@@ -1191,17 +1077,18 @@ app.get('/api/schedule/:id', authenticate, (req, res) => {
   }
 });
 
-// Delete schedule
 app.delete('/api/schedule/:id', authenticate, (req, res) => {
   try {
-    const result = db.prepare('DELETE FROM schedules WHERE id = ? AND userId = ?')
-      .run(req.params.id, req.user.id);
+    const idx = schedules.findIndex(s => s.id === req.params.id && s.userId === req.user.id);
     
-    if (result.changes === 0) {
+    if (idx === -1) {
       return res.status(404).json({ error: 'Schedule not found' });
     }
     
-    auditLog(req.user.id, 'SCHEDULE_DELETED', req, { scheduleId: req.params.id });
+    schedules.splice(idx, 1);
+    saveData(SCHEDULES_FILE, schedules);
+    
+    audit(req.user.id, 'SCHEDULE_DELETED', req, { scheduleId: req.params.id });
     
     res.json({ success: true });
   } catch (err) {
@@ -1210,19 +1097,16 @@ app.delete('/api/schedule/:id', authenticate, (req, res) => {
   }
 });
 
-// ============ CRON JOB ============
+// ============ CRON JOBS ============
 
 cron.schedule('* * * * *', async () => {
   const now = new Date();
   
-  const dueSchedules = db.prepare(`
-    SELECT * FROM schedules 
-    WHERE status = 'pending' AND scheduledTime <= ?
-  `).all(now.toISOString());
+  const dueSchedules = schedules.filter(s => 
+    s.status === 'pending' && new Date(s.scheduledTime) <= now
+  );
   
-  if (dueSchedules.length === 0) {
-    return;
-  }
+  if (dueSchedules.length === 0) return;
   
   console.log(`[${now.toISOString()}] Processing ${dueSchedules.length} due messages`);
   
@@ -1232,9 +1116,11 @@ cron.schedule('* * * * *', async () => {
     if (success) {
       console.log(`✓ Message ${schedule.id} sent`);
       
+      schedule.lastRun = now.toISOString();
+      schedule.runCount++;
+      
       if (schedule.repeat === 'once') {
-        db.prepare('UPDATE schedules SET status = ?, lastRun = ?, runCount = runCount + 1 WHERE id = ?')
-          .run('completed', now.toISOString(), schedule.id);
+        schedule.status = 'completed';
       } else {
         const nextTime = new Date(schedule.scheduledTime);
         
@@ -1250,21 +1136,24 @@ cron.schedule('* * * * *', async () => {
             break;
         }
         
-        db.prepare('UPDATE schedules SET scheduledTime = ?, lastRun = ?, runCount = runCount + 1 WHERE id = ?')
-          .run(nextTime.toISOString(), now.toISOString(), schedule.id);
+        schedule.scheduledTime = nextTime.toISOString();
       }
     } else {
       console.log(`✗ Message ${schedule.id} failed`);
-      db.prepare('UPDATE schedules SET status = ?, lastRun = ? WHERE id = ?')
-        .run('failed', now.toISOString(), schedule.id);
+      schedule.status = 'failed';
+      schedule.lastRun = now.toISOString();
     }
   }
+  
+  saveData(SCHEDULES_FILE, schedules);
 });
 
-// Clean up expired sessions daily
+// Clean expired sessions daily
 cron.schedule('0 0 * * *', () => {
-  const result = db.prepare('DELETE FROM sessions WHERE expiresAt < ?').run(new Date().toISOString());
-  console.log(`Cleaned up ${result.changes} expired sessions`);
+  const before = sessions.length;
+  sessions = sessions.filter(s => new Date(s.expiresAt) > new Date());
+  saveData(SESSIONS_FILE, sessions);
+  console.log(`Cleaned up ${before - sessions.length} expired sessions`);
 });
 
 // ============ ERROR HANDLING ============
@@ -1279,7 +1168,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`Dispatchify server running on port ${PORT}`);
   console.log(`Environment: ${NODE_ENV}`);
-  const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get();
-  const scheduleCount = db.prepare('SELECT COUNT(*) as count FROM schedules WHERE status = ?').get('pending');
-  console.log(`Users: ${userCount.count}, Pending schedules: ${scheduleCount.count}`);
+  console.log(`Users: ${users.length}, Pending schedules: ${schedules.filter(s => s.status === 'pending').length}`);
 });
