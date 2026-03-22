@@ -1,0 +1,7 @@
+[build]
+builder = "nixpacks"
+
+[deploy]
+restartPolicyType = "always"
+healthcheckPath = "/"
+healthcheckTimeout = 30
