@@ -361,6 +361,7 @@ app.post('/api/auth/signup', signupLimiter, async (req, res) => {
     
     res.json({ 
       success: true, 
+      token,
       user: { id: userId, email: cleanEmail, plan: 'free' }
     });
   } catch (err) {
@@ -438,7 +439,8 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
     });
     
     res.json({ 
-      success: true, 
+      success: true,
+      token,
       user: { id: user.id, email: user.email, plan: user.plan }
     });
   } catch (err) {
