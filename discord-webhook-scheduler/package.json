@@ -3,8 +3,12 @@
   "version": "2.0.0",
   "description": "Dispatchify - Discord Webhook Scheduler with Auth & Stripe",
   "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "postinstall": "npm rebuild better-sqlite3"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
