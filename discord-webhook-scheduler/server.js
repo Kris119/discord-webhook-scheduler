@@ -933,7 +933,37 @@ function processVariables(text) {
     .replace(/\{random\}/g, Math.floor(Math.random() * 1000).toString());
 }
 
-async function sendToDiscord(schedule) {
+// Webhook health tracking
+const webhookHealth = new Map(); // webhookUrl -> { lastCheck, status, failCount, lastError }
+
+async function checkWebhookHealth(webhookUrl) {
+  try {
+    const response = await fetch(webhookUrl, { method: 'GET' });
+    const isHealthy = response.ok;
+    
+    webhookHealth.set(webhookUrl, {
+      lastCheck: new Date().toISOString(),
+      status: isHealthy ? 'healthy' : 'unhealthy',
+      failCount: isHealthy ? 0 : (webhookHealth.get(webhookUrl)?.failCount || 0) + 1,
+      lastError: isHealthy ? null : `HTTP ${response.status}`
+    });
+    
+    return isHealthy;
+  } catch (err) {
+    webhookHealth.set(webhookUrl, {
+      lastCheck: new Date().toISOString(),
+      status: 'error',
+      failCount: (webhookHealth.get(webhookUrl)?.failCount || 0) + 1,
+      lastError: err.message
+    });
+    return false;
+  }
+}
+
+async function sendToDiscord(schedule, retryCount = 0) {
+  const MAX_RETRIES = 3;
+  const RETRY_DELAYS = [5000, 15000, 30000]; // 5s, 15s, 30s
+  
   const { webhookUrl, content, username, avatarUrl, embed } = schedule;
   
   const processedContent = processVariables(content);
@@ -972,12 +1002,115 @@ async function sendToDiscord(schedule) {
       body: JSON.stringify(payload)
     });
     
-    return response.ok;
+    if (response.ok) {
+      // Update health status on success
+      webhookHealth.set(webhookUrl, {
+        lastCheck: new Date().toISOString(),
+        status: 'healthy',
+        failCount: 0,
+        lastError: null
+      });
+      console.log(`[SEND] Success for schedule ${schedule.id}`);
+      return true;
+    }
+    
+    // Handle rate limiting
+    if (response.status === 429) {
+      const retryAfter = response.headers.get('retry-after') || 5;
+      console.log(`[SEND] Rate limited, retry after ${retryAfter}s`);
+      
+      if (retryCount < MAX_RETRIES) {
+        await new Promise(r => setTimeout(r, retryAfter * 1000));
+        return sendToDiscord(schedule, retryCount + 1);
+      }
+    }
+    
+    // Handle other errors with retry
+    if (retryCount < MAX_RETRIES && response.status >= 500) {
+      console.log(`[SEND] Server error ${response.status}, retry ${retryCount + 1}/${MAX_RETRIES}`);
+      await new Promise(r => setTimeout(r, RETRY_DELAYS[retryCount]));
+      return sendToDiscord(schedule, retryCount + 1);
+    }
+    
+    // Update health status on failure
+    webhookHealth.set(webhookUrl, {
+      lastCheck: new Date().toISOString(),
+      status: 'unhealthy',
+      failCount: (webhookHealth.get(webhookUrl)?.failCount || 0) + 1,
+      lastError: `HTTP ${response.status}`
+    });
+    
+    console.error(`[SEND] Failed for schedule ${schedule.id}: HTTP ${response.status}`);
+    return false;
+    
   } catch (err) {
-    console.error('Error sending to Discord:', err);
+    console.error(`[SEND] Error for schedule ${schedule.id}:`, err.message);
+    
+    // Retry on network errors
+    if (retryCount < MAX_RETRIES) {
+      console.log(`[SEND] Network error, retry ${retryCount + 1}/${MAX_RETRIES}`);
+      await new Promise(r => setTimeout(r, RETRY_DELAYS[retryCount]));
+      return sendToDiscord(schedule, retryCount + 1);
+    }
+    
+    // Update health status
+    webhookHealth.set(webhookUrl, {
+      lastCheck: new Date().toISOString(),
+      status: 'error',
+      failCount: (webhookHealth.get(webhookUrl)?.failCount || 0) + 1,
+      lastError: err.message
+    });
+    
     return false;
   }
 }
+
+// ============ WEBHOOK HEALTH API ============
+
+// Check a webhook's health (Pro feature)
+app.post('/api/webhook/check', authenticate, async (req, res) => {
+  try {
+    const { webhookUrl } = req.body;
+    
+    if (!webhookUrl || !webhookUrl.includes('discord.com/api/webhooks/')) {
+      return res.status(400).json({ error: 'Invalid webhook URL' });
+    }
+    
+    const isHealthy = await checkWebhookHealth(webhookUrl);
+    const health = webhookHealth.get(webhookUrl);
+    
+    res.json({
+      success: true,
+      healthy: isHealthy,
+      ...health
+    });
+  } catch (err) {
+    console.error('Webhook check error:', err);
+    res.status(500).json({ error: 'Failed to check webhook' });
+  }
+});
+
+// Get health status for all user's webhooks
+app.get('/api/webhooks/health', authenticate, (req, res) => {
+  try {
+    // Get unique webhooks from user's schedules
+    const userSchedules = schedules.filter(s => s.userId === req.user.id);
+    const uniqueWebhooks = [...new Set(userSchedules.map(s => s.webhookUrl))];
+    
+    const healthStatus = uniqueWebhooks.map(url => ({
+      webhookUrl: url.substring(0, 60) + '...', // Truncate for privacy
+      ...(webhookHealth.get(url) || { status: 'unknown', lastCheck: null })
+    }));
+    
+    res.json({
+      success: true,
+      webhooks: healthStatus
+    });
+  } catch (err) {
+    console.error('Webhook health list error:', err);
+    res.status(500).json({ error: 'Failed to get webhook health' });
+  }
+});
 
 // Admin route to grant/revoke Pro status
 // Usage: POST /api/admin/grant-pro with { email, secret }
@@ -1163,6 +1296,8 @@ cron.schedule('* * * * *', async () => {
       
       schedule.lastRun = now.toISOString();
       schedule.runCount++;
+      schedule.lastStatus = 'sent';
+      schedule.failCount = 0;
       
       if (schedule.repeat === 'once') {
         schedule.status = 'completed';
@@ -1184,9 +1319,17 @@ cron.schedule('* * * * *', async () => {
         schedule.scheduledTime = nextTime.toISOString();
       }
     } else {
-      console.log(`✗ Message ${schedule.id} failed`);
-      schedule.status = 'failed';
+      console.log(`✗ Message ${schedule.id} failed (after retries)`);
       schedule.lastRun = now.toISOString();
+      schedule.lastStatus = 'failed';
+      schedule.failCount = (schedule.failCount || 0) + 1;
+      
+      // After 3 consecutive failures, mark as failed
+      if (schedule.failCount >= 3) {
+        schedule.status = 'failed';
+        console.log(`✗ Message ${schedule.id} marked as failed after ${schedule.failCount} attempts`);
+      }
+      // Otherwise keep pending to retry next minute
     }
   }
   
