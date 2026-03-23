@@ -268,6 +268,10 @@ function authenticate(req, res, next) {
 }
 
 function requirePro(req, res, next) {
+  // TEMP: Bypass Pro check for testing - remove before production
+  return next();
+  
+  /*
   const user = users.find(u => u.id === req.user.id);
   
   if (!user || user.plan !== 'pro') {
@@ -276,6 +280,7 @@ function requirePro(req, res, next) {
   }
   
   next();
+  */
 }
 
 // ============ AUTH ROUTES ============
@@ -973,6 +978,44 @@ async function sendToDiscord(schedule) {
     return false;
   }
 }
+
+// Admin route to grant/revoke Pro status
+// Usage: POST /api/admin/grant-pro with { email, secret }
+const ADMIN_SECRET = process.env.ADMIN_SECRET || 'dispatchify-admin-2024';
+
+app.post('/api/admin/grant-pro', async (req, res) => {
+  try {
+    const { email, secret, revoke } = req.body;
+    
+    if (secret !== ADMIN_SECRET) {
+      return res.status(403).json({ error: 'Invalid admin secret' });
+    }
+    
+    if (!email) {
+      return res.status(400).json({ error: 'Email required' });
+    }
+    
+    const user = users.find(u => u.email === email.toLowerCase().trim());
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    user.plan = revoke ? 'free' : 'pro';
+    user.manualPro = !revoke; // Flag to indicate manually granted
+    saveData();
+    
+    console.log(`[ADMIN] ${revoke ? 'Revoked' : 'Granted'} Pro for ${email}`);
+    
+    res.json({ 
+      success: true, 
+      email: user.email, 
+      plan: user.plan 
+    });
+  } catch (err) {
+    console.error('Admin grant-pro error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
 
 app.get('/', (req, res) => {
   const pendingCount = schedules.filter(s => s.status === 'pending').length;
