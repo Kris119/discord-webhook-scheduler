@@ -1238,9 +1238,6 @@ app.delete('/api/favorites/:id', authenticate, (req, res) => {
     res.status(500).json({ error: 'Failed to delete favorite' });
   }
 });
-    res.status(500).json({ error: 'Failed to get webhook health' });
-  }
-});
 
 // ============ AI GENERATION API ============
 
