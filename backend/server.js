@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const fs = require('fs');
+const { OAuth2Client } = require('google-auth-library');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -40,6 +41,17 @@ if (STRIPE_SECRET_KEY) {
   stripe = require('stripe')(STRIPE_SECRET_KEY);
 } else {
   console.warn('WARNING: STRIPE_SECRET_KEY not set. Payment features will not work until it is configured.');
+}
+
+// ============ GOOGLE OAUTH CONFIG ============
+// From Google Cloud Console -> APIs & Services -> Credentials -> OAuth client ID.
+// Used to verify that a token really came from Google and wasn't forged.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+let googleClient = null;
+if (GOOGLE_CLIENT_ID) {
+  googleClient = new OAuth2Client(GOOGLE_CLIENT_ID);
+} else {
+  console.warn('WARNING: GOOGLE_CLIENT_ID not set. Google sign-in will not work until it is configured.');
 }
 
 // ============ JSON FILE DATABASE ============
@@ -293,6 +305,147 @@ function requirePro(req, res, next) {
 }
 
 // ============ AUTH ROUTES ============
+
+// Google Sign-In: verifies the ID token from Google Identity Services (sent by
+// the frontend after a successful Google login), then finds or creates a
+// matching user. Google's own verification is what proves the person controls
+// that email - no separate email verification step needed on our side.
+app.post('/api/auth/google', authLimiter, async (req, res) => {
+  try {
+    if (!googleClient) {
+      return res.status(503).json({ error: 'Google sign-in is not configured' });
+    }
+
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ error: 'Missing Google credential' });
+    }
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: credential,
+        audience: GOOGLE_CLIENT_ID
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      console.error('Google token verification failed:', verifyErr.message);
+      return res.status(401).json({ error: 'Invalid Google credential' });
+    }
+
+    const googleId = payload.sub;
+    const cleanEmail = (payload.email || '').toLowerCase().trim();
+
+    if (!googleId || !cleanEmail) {
+      return res.status(400).json({ error: 'Google account missing required info' });
+    }
+
+    const now = new Date().toISOString();
+    let user = users.find(u => u.googleId === googleId);
+
+    if (!user) {
+      // No existing Google-linked account. Check if this email already exists
+      // from a legacy password signup - only link if that account has never
+      // been used with a password (password === null), since Google's
+      // verification is real proof of ownership but a stray unverified
+      // password-only account with the same typed-in email is not.
+      const existingByEmail = users.find(u => u.email === cleanEmail);
+
+      if (existingByEmail && existingByEmail.password) {
+        // A password-based account already owns this email. Do not silently
+        // merge - that would let anyone who signs in with Google under a
+        // typed (not verified) email take over an existing account.
+        return res.status(409).json({
+          error: 'An account with this email already exists. Log in with your password instead.'
+        });
+      }
+
+      if (existingByEmail) {
+        // Existing account has no password (shouldn't normally happen given
+        // current signup flow, but handled safely) - link Google to it.
+        existingByEmail.googleId = googleId;
+        existingByEmail.googleName = payload.name || null;
+        existingByEmail.googlePicture = payload.picture || null;
+        existingByEmail.updatedAt = now;
+        user = existingByEmail;
+      } else {
+        user = {
+          id: uuidv4(),
+          email: cleanEmail,
+          password: null,
+          googleId,
+          googleName: payload.name || null,
+          googlePicture: payload.picture || null,
+          plan: 'free',
+          stripeCustomerId: null,
+          stripeSubscriptionId: null,
+          createdAt: now,
+          updatedAt: now,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: now,
+          lastLoginIp: getClientIp(req),
+          passwordChangedAt: null,
+          resetToken: null,
+          resetTokenExpires: null
+        };
+        users.push(user);
+        audit(user.id, 'SIGNUP_GOOGLE', req);
+      }
+
+      saveData(USERS_FILE, users);
+    } else {
+      user.lastLoginAt = now;
+      user.lastLoginIp = getClientIp(req);
+      user.updatedAt = now;
+      saveData(USERS_FILE, users);
+    }
+
+    const token = jwt.sign(
+      { id: user.id, email: user.email, iat: Math.floor(Date.now() / 1000) },
+      jwtSecret,
+      { expiresIn: '7d' }
+    );
+
+    const session = {
+      id: uuidv4(),
+      userId: user.id,
+      token,
+      userAgent: (req.headers['user-agent'] || '').substring(0, 500),
+      ip: getClientIp(req),
+      createdAt: now,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+    };
+
+    sessions.push(session);
+    saveData(SESSIONS_FILE, sessions);
+
+    res.cookie('token', token, {
+      httpOnly: true,
+      secure: NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/'
+    });
+
+    audit(user.id, 'LOGIN_GOOGLE', req);
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        plan: user.plan,
+        name: user.googleName,
+        picture: user.googlePicture
+      }
+    });
+  } catch (err) {
+    console.error('Google auth error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
 
 app.post('/api/auth/signup', signupLimiter, async (req, res) => {
   try {
