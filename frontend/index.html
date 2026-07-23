@@ -139,18 +139,66 @@
       z-index: 1000;
     }
 
-    /* Mobile-only compact triggers - hidden on desktop, shown via media query below */
-    .auth-mobile-trigger,
-    .user-avatar-mobile {
-      display: none;
+    /* Old Pro button, Log In button, and full profile pill are permanently hidden.
+       A single minimal icon+text (signed out) or icon-only (signed in) control
+       is used on all screen sizes. */
+    .pro-info-btn,
+    #loginBtnDesktop,
+    #signupBtnDesktop,
+    #upgradeBtn,
+    #manageSubscriptionBtn,
+    #userProfileDesktop {
+      display: none !important;
     }
 
-    /* Tabs */
+    .auth-mobile-trigger {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: none;
+      border: none;
+      color: var(--accent-primary);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    .auth-mobile-trigger svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .auth-mobile-trigger:hover {
+      opacity: 0.8;
+    }
+
+    .user-avatar-mobile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: none;
+      border: none;
+      color: var(--accent-primary);
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .user-avatar-mobile:hover {
+      opacity: 0.8;
+    }
+
+    /* Tabs - flat design, no box backgrounds, single bottom divider */
     .tabs {
       display: flex;
-      justify-content: center;
+      justify-content: space-between;
       gap: 8px;
-      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 32px;
       animation: slideUp 0.5s ease-out backwards;
     }
 
@@ -158,47 +206,50 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      padding: 12px 18px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      gap: 8px;
+      flex: 1;
+      padding: 8px 4px;
+      background: none;
+      border: none;
+      border-radius: 0;
       font-family: 'Outfit', sans-serif;
-      font-size: 0.7rem;
+      font-size: 0.75rem;
       font-weight: 500;
       color: var(--text-muted);
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: color 0.2s ease;
       position: relative;
     }
 
     .tab svg {
-      width: 20px;
-      height: 20px;
+      width: 24px;
+      height: 24px;
     }
 
     .tab:hover {
       color: var(--text-secondary);
-      background: var(--bg-elevated);
-      border-color: var(--border-active);
+      background: none;
+      border: none;
     }
 
     .tab.active {
-      background: var(--accent-primary);
-      border-color: var(--accent-primary);
-      color: white;
+      background: none;
+      border: none;
+      color: var(--accent-primary);
     }
 
     .tab-badge {
       position: absolute;
-      top: 6px;
-      right: 6px;
+      top: -2px;
+      right: 14px;
       background: var(--accent-danger);
       color: white;
-      padding: 2px 5px;
-      border-radius: 6px;
-      font-size: 0.6rem;
       min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 8px;
+      font-size: 0.65rem;
+      line-height: 16px;
       text-align: center;
     }
 
@@ -208,15 +259,21 @@
 
     .tab-badge-pro {
       position: absolute;
-      top: -6px;
-      right: -6px;
+      top: 2px;
+      right: 18px;
+      width: 8px;
+      height: 8px;
+      max-width: 8px;
+      min-width: 8px;
+      padding: 0;
       background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: white;
-      font-size: 0.5rem;
-      padding: 2px 5px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      border-radius: 50%;
+      font-size: 0;
+      line-height: 0;
+      overflow: hidden;
+      text-indent: -999px;
+      white-space: nowrap;
+      letter-spacing: normal;
     }
 
     .tab.active .tab-badge {
@@ -3351,16 +3408,21 @@
         height: 19px;
       }
 
-      /* PRO badges collapse to a small dot on mobile - label text hidden via font-size 0 */
+      /* PRO badges collapse to a small solid dot on mobile - overflow:hidden clips the "PRO" text completely */
       .tab-badge-pro {
-        top: -2px;
-        right: 8px;
-        width: 6px;
-        height: 6px;
-        min-width: 0;
+        top: -1px;
+        right: 9px;
+        width: 8px;
+        height: 8px;
+        min-width: 8px;
+        max-width: 8px;
         padding: 0;
         border-radius: 50%;
         font-size: 0;
+        line-height: 0;
+        overflow: hidden;
+        text-indent: -999px;
+        white-space: nowrap;
       }
 
       /* Count badges (Favorites/History) shrink and reposition */
@@ -3374,25 +3436,12 @@
         line-height: 13px;
       }
 
-      /* Mobile header redesign: single icon-only control replaces button clusters */
-      .pro-info-btn,
-      #loginBtnDesktop,
-      #signupBtnDesktop {
-        display: none !important;
-      }
-
+      /* Mobile-specific size tweaks for the auth trigger (base styles now handle
+         visibility/display on all screen sizes - see top of stylesheet) */
       .auth-mobile-trigger {
-        display: flex;
-        align-items: center;
         gap: 4px;
-        background: none;
-        border: none;
-        color: var(--accent-primary);
-        font-family: 'Outfit', sans-serif;
         font-size: 0.75rem;
-        font-weight: 500;
         padding: 4px;
-        cursor: pointer;
       }
 
       .auth-mobile-trigger svg {
@@ -3400,31 +3449,13 @@
         height: 14px;
       }
 
-      #upgradeBtn,
-      #manageSubscriptionBtn,
-      #userProfileDesktop {
-        display: none !important;
-      }
-
       .user-avatar-mobile {
-        display: flex;
-        align-items: center;
-        justify-content: center;
         width: 32px;
         height: 32px;
-        background: none;
-        border: none;
-        color: var(--accent-primary);
-        padding: 0;
-        cursor: pointer;
-      }
-
-      .user-dropdown {
-        right: 0;
-        left: auto;
       }
     }
   </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
   <div class="bg-gradient"></div>
@@ -4800,8 +4831,13 @@
         </svg>
         <span id="authModalTitle">Log In</span>
       </div>
-      
-      <form class="auth-form" onsubmit="handleAuthSubmit(event)">
+
+      <!-- Google Sign-In - primary auth method -->
+      <div id="googleSignInContainer" style="display: flex; justify-content: center; margin-bottom: 8px;"></div>
+
+      <!-- Legacy email/password form - kept in code, hidden by default.
+           Set SHOW_EMAIL_PASSWORD_AUTH = true in the script below to restore it. -->
+      <form class="auth-form" id="emailPasswordAuthForm" onsubmit="handleAuthSubmit(event)" style="display: none;">
         <input type="hidden" id="authMode" value="login">
         
         <div class="auth-error" id="authError"></div>
@@ -7192,6 +7228,15 @@
     // ============ AUTH & USER ============
     
     const SCHEDULER_API = 'https://chic-acceptance-production-a87c.up.railway.app';
+
+    // From Google Cloud Console -> APIs & Services -> Credentials -> OAuth client ID.
+    // Must match the GOOGLE_CLIENT_ID set on the backend.
+    const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+
+    // Set to true to bring back the email/password form alongside Google sign-in.
+    // The form and its handlers are still fully intact below - this just controls
+    // whether it's shown in the auth modal.
+    const SHOW_EMAIL_PASSWORD_AUTH = false;
     
     let currentUser = null;
     
@@ -7652,19 +7697,86 @@
     function showAuthModal(mode = 'login') {
       document.getElementById('authModal').classList.add('show');
       document.getElementById('authModalTitle').textContent = mode === 'login' ? 'Log In' : 'Sign Up';
-      document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'Log In' : 'Sign Up';
-      document.getElementById('authToggleText').innerHTML = mode === 'login' 
-        ? 'Don\'t have an account? <a href="#" onclick="showAuthModal(\'signup\'); return false;">Sign up</a>'
-        : 'Already have an account? <a href="#" onclick="showAuthModal(\'login\'); return false;">Log in</a>';
-      document.getElementById('authMode').value = mode;
-      document.getElementById('authError').style.display = 'none';
-      document.getElementById('authEmail').value = '';
-      document.getElementById('authPassword').value = '';
-      
-      // Show/hide password hint and forgot password link based on mode
-      document.getElementById('passwordHint').style.display = mode === 'signup' ? 'block' : 'none';
-      document.getElementById('forgotPasswordLink').style.display = mode === 'login' ? 'block' : 'none';
-      document.getElementById('authPassword').required = true;
+
+      renderGoogleSignInButton();
+
+      const emailForm = document.getElementById('emailPasswordAuthForm');
+      if (SHOW_EMAIL_PASSWORD_AUTH) {
+        emailForm.style.display = 'flex';
+        document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'Log In' : 'Sign Up';
+        document.getElementById('authToggleText').innerHTML = mode === 'login' 
+          ? 'Don\'t have an account? <a href="#" onclick="showAuthModal(\'signup\'); return false;">Sign up</a>'
+          : 'Already have an account? <a href="#" onclick="showAuthModal(\'login\'); return false;">Log in</a>';
+        document.getElementById('authMode').value = mode;
+        document.getElementById('authError').style.display = 'none';
+        document.getElementById('authEmail').value = '';
+        document.getElementById('authPassword').value = '';
+        
+        // Show/hide password hint and forgot password link based on mode
+        document.getElementById('passwordHint').style.display = mode === 'signup' ? 'block' : 'none';
+        document.getElementById('forgotPasswordLink').style.display = mode === 'login' ? 'block' : 'none';
+        document.getElementById('authPassword').required = true;
+      } else {
+        emailForm.style.display = 'none';
+      }
+    }
+
+    // Renders (or re-renders) the "Sign in with Google" button inside the modal.
+    // Google's script replaces the container's contents each time this runs.
+    function renderGoogleSignInButton() {
+      const container = document.getElementById('googleSignInContainer');
+      if (!container) return;
+
+      if (typeof google === 'undefined' || !google.accounts || GOOGLE_CLIENT_ID.startsWith('YOUR_')) {
+        container.innerHTML = SHOW_EMAIL_PASSWORD_AUTH
+          ? ''
+          : '<p style="color: var(--text-muted); font-size: 0.85rem; text-align: center;">Google sign-in is not configured yet.</p>';
+        return;
+      }
+
+      container.innerHTML = '';
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredentialResponse
+      });
+      google.accounts.id.renderButton(container, {
+        theme: 'filled_black',
+        size: 'large',
+        width: 280,
+        text: 'continue_with'
+      });
+    }
+
+    // Called by Google's script once someone completes Google Sign-In.
+    // Sends the credential to our backend for verification, exactly like a
+    // normal login/signup response from the start.
+    async function handleGoogleCredentialResponse(response) {
+      try {
+        const apiResponse = await fetch(`${SCHEDULER_API}/api/auth/google`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential: response.credential })
+        });
+
+        const data = await apiResponse.json();
+
+        if (apiResponse.ok) {
+          setAuthToken(data.token);
+          currentUser = data.user;
+          closeAuthModal();
+          updateAuthUI();
+          showToast('Signed in with Google!', 'success');
+
+          if (currentUser.plan === 'pro') {
+            loadSchedules();
+          }
+        } else {
+          showToast(data.error || 'Google sign-in failed', 'error');
+        }
+      } catch (err) {
+        console.error('Google auth error:', err);
+        showToast('Connection failed. Please try again.', 'error');
+      }
     }
     
     function closeAuthModal() {
