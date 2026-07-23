@@ -24,10 +24,12 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY;
 
-// CRITICAL: Require JWT_SECRET in production
-if (NODE_ENV === 'production' && !JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required in production');
-  process.exit(1);
+// Never crash on missing JWT_SECRET - auto-generate one and warn instead.
+// Note: an auto-generated secret changes on every restart, which will log
+// out all existing sessions. Set JWT_SECRET yourself to avoid that.
+if (!JWT_SECRET) {
+  console.warn('WARNING: JWT_SECRET not set. Generating a temporary one for this run.');
+  console.warn('Sessions will not persist across restarts until you set JWT_SECRET in your host\'s environment variables.');
 }
 
 const jwtSecret = JWT_SECRET || crypto.randomBytes(64).toString('hex');
@@ -36,11 +38,15 @@ const jwtSecret = JWT_SECRET || crypto.randomBytes(64).toString('hex');
 let stripe = null;
 if (STRIPE_SECRET_KEY) {
   stripe = require('stripe')(STRIPE_SECRET_KEY);
+} else {
+  console.warn('WARNING: STRIPE_SECRET_KEY not set. Payment features will not work until it is configured.');
 }
 
 // ============ JSON FILE DATABASE ============
 
-const DATA_DIR = process.env.DATA_PATH ? path.dirname(process.env.DATA_PATH) : './data';
+// Works on any host: uses DATA_PATH if set (e.g. Railway/Render persistent volume),
+// otherwise falls back to a local ./data folder that always exists.
+const DATA_DIR = process.env.DATA_PATH ? path.dirname(process.env.DATA_PATH) : path.join(__dirname, 'data');
 
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -1641,8 +1647,10 @@ app.use((err, req, res, next) => {
 });
 
 // ============ START SERVER ============
+// Binds to 0.0.0.0 explicitly so it works the same on Railway, Render, Fly.io,
+// or any other host - some platforms require this instead of the default.
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Dispatchify server running on port ${PORT}`);
   console.log(`Environment: ${NODE_ENV}`);
   console.log(`Users: ${users.length}, Pending schedules: ${schedules.filter(s => s.status === 'pending').length}`);
