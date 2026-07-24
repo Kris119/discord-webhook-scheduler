@@ -1641,6 +1641,202 @@
       color: var(--text-primary);
     }
 
+    .btn.danger {
+      background: rgba(242, 63, 67, 0.1);
+      color: var(--accent-danger);
+      border: 1px solid rgba(242, 63, 67, 0.3);
+    }
+
+    .btn.danger:hover {
+      background: rgba(242, 63, 67, 0.18);
+      border-color: var(--accent-danger);
+    }
+
+    /* Profile Page */
+    .profile-back-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.9rem;
+      cursor: pointer;
+      margin-bottom: 20px;
+      padding: 4px 0;
+    }
+
+    .profile-back-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .profile-overview-card {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .profile-overview-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .profile-avatar-large {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent-primary), #7289da);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .profile-avatar-large img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-overview-info {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .profile-overview-email {
+      color: var(--text-primary);
+      font-size: 1rem;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-plan-badge {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .profile-plan-badge.free {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+    }
+
+    .profile-plan-badge.pro {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+    }
+
+    .profile-upgrade-btn,
+    .profile-manage-btn {
+      width: 100%;
+    }
+
+    .profile-security-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .profile-security-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .profile-security-label {
+      color: var(--text-primary);
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+
+    .profile-security-sub {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
+    .profile-logout-all-btn {
+      width: 100%;
+      margin-top: 14px;
+    }
+
+    .profile-session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-deep);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      gap: 10px;
+    }
+
+    .profile-session-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .profile-session-device {
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .profile-session-meta {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+    }
+
+    .profile-session-current {
+      font-size: 0.65rem;
+      color: var(--accent-success);
+      font-weight: 600;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .profile-session-revoke {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+
+    .profile-session-revoke:hover {
+      color: var(--accent-danger);
+    }
+
+    .card-icon.danger {
+      color: var(--accent-danger);
+      background: rgba(242, 63, 67, 0.1);
+    }
+
+    .profile-danger-card {
+      border-color: rgba(242, 63, 67, 0.2);
+    }
+
     /* Modal */
     .modal-overlay {
       position: fixed;
@@ -3524,6 +3720,13 @@
             <span class="user-dropdown-email" id="userEmail"></span>
           </div>
           <div class="user-dropdown-divider"></div>
+          <button class="user-dropdown-item" onclick="openProfilePage()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            Profile
+          </button>
           <button class="user-dropdown-item" onclick="logout()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -4469,6 +4672,158 @@
         <input type="file" id="importInput" accept=".json" style="display: none;" onchange="importFavorites(this.files)">
       </div>
       <div id="favoritesList"></div>
+    </div>
+
+    <!-- Profile Page (opened from account dropdown, not in the main tab bar) -->
+    <div class="tab-content" id="profileTab">
+      <button class="profile-back-btn" onclick="closeProfilePage()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="19" y1="12" x2="5" y2="12"/>
+          <polyline points="12 19 5 12 12 5"/>
+        </svg>
+        Back
+      </button>
+
+      <!-- Account Overview -->
+      <div class="card profile-overview-card">
+        <div class="profile-overview-row">
+          <div class="profile-avatar-large" id="profileAvatarLarge">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+          <div class="profile-overview-info">
+            <div class="profile-overview-email" id="profileEmail">-</div>
+            <span class="profile-plan-badge free" id="profilePlanBadge">Free Plan</span>
+          </div>
+        </div>
+        <button class="btn primary profile-upgrade-btn" id="profileUpgradeBtn" onclick="upgradeToPro()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Upgrade to Pro - $8/mo
+        </button>
+        <button class="btn secondary profile-manage-btn" id="profileManageBtn" onclick="manageSubscription()" style="display: none;">
+          Manage Subscription
+        </button>
+      </div>
+
+      <!-- Security -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="card-title">Security</div>
+            <div class="card-subtitle">Manage how you sign in</div>
+          </div>
+        </div>
+
+        <div class="profile-security-row" id="profileChangePasswordRow">
+          <div>
+            <div class="profile-security-label">Password</div>
+            <div class="profile-security-sub">Change your account password</div>
+          </div>
+          <button class="btn secondary" onclick="openChangePasswordModal()">Change</button>
+        </div>
+
+        <div class="profile-security-row">
+          <div>
+            <div class="profile-security-label">Active sessions</div>
+            <div class="profile-security-sub" id="profileSessionsSummary">Loading...</div>
+          </div>
+          <button class="btn secondary" onclick="loadSessions()">View</button>
+        </div>
+
+        <div id="profileSessionsList"></div>
+
+        <button class="btn secondary profile-logout-all-btn" onclick="logoutAllSessions()">
+          Log out of all devices
+        </button>
+      </div>
+
+      <!-- Danger Zone -->
+      <div class="card profile-danger-card">
+        <div class="card-header">
+          <div class="card-icon danger">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <div>
+            <div class="card-title">Danger Zone</div>
+            <div class="card-subtitle">Irreversible actions</div>
+          </div>
+        </div>
+        <button class="btn danger" onclick="openDeleteAccountModal()">Delete Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div class="modal-overlay" id="changePasswordModal">
+    <div class="modal" style="max-width: 400px;">
+      <button class="modal-close" onclick="closeChangePasswordModal()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <div class="modal-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Change Password
+      </div>
+      <form onsubmit="handleChangePassword(event)">
+        <div class="auth-error" id="changePasswordError"></div>
+        <div class="input-group">
+          <label class="input-label">Current password</label>
+          <input type="password" id="currentPasswordInput" required>
+        </div>
+        <div class="input-group">
+          <label class="input-label">New password</label>
+          <input type="password" id="newPasswordInput" minlength="8" required>
+          <div class="password-hint">Min 8 chars, with uppercase, lowercase, and number</div>
+        </div>
+        <button type="submit" class="btn primary" style="width: 100%; margin-top: 8px;">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Account Modal -->
+  <div class="modal-overlay" id="deleteAccountModal">
+    <div class="modal" style="max-width: 400px;">
+      <button class="modal-close" onclick="closeDeleteAccountModal()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <div class="modal-title" style="color: var(--accent-danger);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        Delete Account
+      </div>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 16px;">
+        This will permanently delete your account, including all favorites, history, and scheduled messages. This cannot be undone.
+      </p>
+      <div class="auth-error" id="deleteAccountError"></div>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn secondary" style="flex: 1;" onclick="closeDeleteAccountModal()">Cancel</button>
+        <button class="btn danger" style="flex: 1;" onclick="confirmDeleteAccount()">Yes, delete my account</button>
+      </div>
     </div>
   </div>
 
@@ -5932,6 +6287,63 @@
       if (tab === 'timestamp') {
         updateTimestampTab();
       }
+    }
+
+    // Profile page is opened from the account dropdown, not the main tab bar,
+    // so it needs its own show/hide logic rather than going through switchTab.
+    let previousTabBeforeProfile = 'compose';
+
+    function openProfilePage() {
+      // Remember which tab was active so "Back" can return to it
+      const currentActiveTab = document.querySelector('.tab-content.active');
+      if (currentActiveTab && currentActiveTab.id !== 'profileTab') {
+        previousTabBeforeProfile = currentActiveTab.id.replace('Tab', '');
+      }
+
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('profileTab').classList.add('active');
+
+      // Close the dropdown that triggered this
+      const dropdown = document.getElementById('userDropdown');
+      const profile = document.getElementById('userProfileDesktop');
+      const avatarMobile = document.getElementById('userAvatarMobile');
+      if (dropdown) dropdown.classList.remove('show');
+      if (profile) profile.classList.remove('open');
+      if (avatarMobile) avatarMobile.classList.remove('open');
+
+      populateProfilePage();
+    }
+
+    function closeProfilePage() {
+      switchTab(previousTabBeforeProfile || 'compose');
+    }
+
+    function populateProfilePage() {
+      if (!currentUser) return;
+
+      document.getElementById('profileEmail').textContent = currentUser.email || '-';
+
+      const isPro = currentUser.plan === 'pro';
+      const badge = document.getElementById('profilePlanBadge');
+      badge.textContent = isPro ? 'Pro Plan' : 'Free Plan';
+      badge.className = 'profile-plan-badge ' + (isPro ? 'pro' : 'free');
+
+      document.getElementById('profileUpgradeBtn').style.display = isPro ? 'none' : 'flex';
+      document.getElementById('profileManageBtn').style.display = isPro ? 'flex' : 'none';
+
+      // Google-only accounts have no password - hide the change password option
+      const changePasswordRow = document.getElementById('profileChangePasswordRow');
+      if (changePasswordRow) {
+        changePasswordRow.style.display = currentUser.hasPassword === false ? 'none' : 'flex';
+      }
+
+      // Avatar - use Google picture if available, otherwise the default icon stays
+      const avatarEl = document.getElementById('profileAvatarLarge');
+      if (currentUser.picture) {
+        avatarEl.innerHTML = `<img src="${currentUser.picture}" alt="">`;
+      }
+
+      loadSessionsSummaryOnly();
     }
 
     // Load saved settings
@@ -7994,6 +8406,225 @@
       updateAuthUI();
       renderSchedules();
       showToast('Logged out', 'success');
+    }
+
+    async function logoutAllSessions() {
+      if (!confirm('This will log you out on all devices, including this one. Continue?')) return;
+
+      try {
+        await fetch(`${SCHEDULER_API}/api/auth/logout-all`, {
+          method: 'POST',
+          headers: authHeaders()
+        });
+      } catch (err) {
+        console.error('Logout all error:', err);
+      }
+
+      setAuthToken(null);
+      currentUser = null;
+      updateAuthUI();
+      switchTab('compose');
+      showToast('Logged out of all devices', 'success');
+    }
+
+    // ============ SESSIONS ============
+
+    function formatSessionDevice(userAgent) {
+      if (!userAgent) return 'Unknown device';
+      if (/iphone/i.test(userAgent)) return 'iPhone';
+      if (/ipad/i.test(userAgent)) return 'iPad';
+      if (/android/i.test(userAgent)) return 'Android device';
+      if (/macintosh/i.test(userAgent)) return 'Mac';
+      if (/windows/i.test(userAgent)) return 'Windows PC';
+      return 'Unknown device';
+    }
+
+    function formatSessionDate(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
+        ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    }
+
+    // Lightweight version used just to populate the "Active sessions" summary
+    // line without rendering the full list - called every time the profile
+    // page opens so the count is fresh.
+    async function loadSessionsSummaryOnly() {
+      try {
+        const response = await fetch(`${SCHEDULER_API}/api/auth/sessions`, {
+          headers: authHeaders()
+        });
+        const data = await response.json();
+        if (response.ok && data.sessions) {
+          const count = data.sessions.length;
+          document.getElementById('profileSessionsSummary').textContent =
+            count === 1 ? '1 active session' : `${count} active sessions`;
+        }
+      } catch (err) {
+        console.error('Load sessions summary error:', err);
+        document.getElementById('profileSessionsSummary').textContent = 'Could not load';
+      }
+    }
+
+    async function loadSessions() {
+      const listEl = document.getElementById('profileSessionsList');
+      listEl.innerHTML = '<p style="color: var(--text-muted); font-size: 0.8rem; padding: 8px 0;">Loading...</p>';
+
+      try {
+        const response = await fetch(`${SCHEDULER_API}/api/auth/sessions`, {
+          headers: authHeaders()
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          listEl.innerHTML = '<p style="color: var(--accent-danger); font-size: 0.8rem;">Could not load sessions</p>';
+          return;
+        }
+
+        document.getElementById('profileSessionsSummary').textContent =
+          data.sessions.length === 1 ? '1 active session' : `${data.sessions.length} active sessions`;
+
+        listEl.innerHTML = data.sessions.map(s => `
+          <div class="profile-session-item">
+            <div class="profile-session-info">
+              <div class="profile-session-device">${escapeHtml(formatSessionDevice(s.userAgent))}</div>
+              <div class="profile-session-meta">${formatSessionDate(s.createdAt)}</div>
+            </div>
+            ${s.current 
+              ? '<span class="profile-session-current">This device</span>' 
+              : `<button class="profile-session-revoke" onclick="revokeSession('${s.id}')" aria-label="Revoke session">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"/>
+                    <line x1="6" y1="6" x2="18" y2="18"/>
+                  </svg>
+                </button>`
+            }
+          </div>
+        `).join('');
+
+      } catch (err) {
+        console.error('Load sessions error:', err);
+        listEl.innerHTML = '<p style="color: var(--accent-danger); font-size: 0.8rem;">Could not connect to server</p>';
+      }
+    }
+
+    async function revokeSession(sessionId) {
+      try {
+        const response = await fetch(`${SCHEDULER_API}/api/auth/sessions/${sessionId}`, {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+
+        if (response.ok) {
+          showToast('Session revoked', 'success');
+          loadSessions();
+        } else {
+          showToast('Failed to revoke session', 'error');
+        }
+      } catch (err) {
+        console.error('Revoke session error:', err);
+        showToast('Could not connect to server', 'error');
+      }
+    }
+
+    // ============ CHANGE PASSWORD ============
+
+    function openChangePasswordModal() {
+      document.getElementById('currentPasswordInput').value = '';
+      document.getElementById('newPasswordInput').value = '';
+      document.getElementById('changePasswordError').style.display = 'none';
+      document.getElementById('changePasswordModal').classList.add('show');
+    }
+
+    function closeChangePasswordModal() {
+      document.getElementById('changePasswordModal').classList.remove('show');
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+
+      const currentPassword = document.getElementById('currentPasswordInput').value;
+      const newPassword = document.getElementById('newPasswordInput').value;
+      const errorEl = document.getElementById('changePasswordError');
+      errorEl.style.display = 'none';
+
+      try {
+        const response = await fetch(`${SCHEDULER_API}/api/auth/change-password`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders()
+          },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          closeChangePasswordModal();
+          showToast('Password updated', 'success');
+        } else {
+          errorEl.textContent = data.error || 'Failed to update password';
+          errorEl.style.display = 'block';
+        }
+      } catch (err) {
+        console.error('Change password error:', err);
+        errorEl.textContent = 'Could not connect to server';
+        errorEl.style.display = 'block';
+      }
+    }
+
+    // ============ DELETE ACCOUNT ============
+
+    function openDeleteAccountModal() {
+      document.getElementById('deleteAccountError').style.display = 'none';
+      document.getElementById('deleteAccountModal').classList.add('show');
+    }
+
+    function closeDeleteAccountModal() {
+      document.getElementById('deleteAccountModal').classList.remove('show');
+    }
+
+    async function confirmDeleteAccount() {
+      const errorEl = document.getElementById('deleteAccountError');
+      errorEl.style.display = 'none';
+
+      // Password-based accounts need to confirm with their password.
+      // Google-only accounts (currentUser.hasPassword === false) skip straight
+      // to deletion since there's no password to check.
+      let password = null;
+      if (currentUser && currentUser.hasPassword !== false) {
+        password = prompt('Enter your password to confirm account deletion:');
+        if (!password) return;
+      }
+
+      try {
+        const response = await fetch(`${SCHEDULER_API}/api/auth/account`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeaders()
+          },
+          body: JSON.stringify({ password })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setAuthToken(null);
+          currentUser = null;
+          closeDeleteAccountModal();
+          updateAuthUI();
+          switchTab('compose');
+          showToast('Account deleted', 'success');
+        } else {
+          errorEl.textContent = data.error || 'Failed to delete account';
+          errorEl.style.display = 'block';
+        }
+      } catch (err) {
+        console.error('Delete account error:', err);
+        errorEl.textContent = 'Could not connect to server';
+        errorEl.style.display = 'block';
+      }
     }
     
     async function upgradeToPro() {
