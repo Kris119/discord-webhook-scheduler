@@ -661,7 +661,10 @@ app.get('/api/auth/me', authenticate, (req, res) => {
         email: user.email, 
         plan: user.plan, 
         createdAt: user.createdAt,
-        lastLoginAt: user.lastLoginAt
+        lastLoginAt: user.lastLoginAt,
+        hasPassword: !!user.password,
+        picture: user.googlePicture || null,
+        name: user.googleName || null
       }
     });
   } catch (err) {
@@ -684,6 +687,10 @@ app.post('/api/auth/change-password', authenticate, authLimiter, async (req, res
     }
     
     const user = users.find(u => u.id === req.user.id);
+
+    if (!user.password) {
+      return res.status(400).json({ error: 'This account signs in with Google and has no password to change.' });
+    }
     
     const validPassword = await bcrypt.compare(currentPassword, user.password);
     if (!validPassword) {
@@ -877,18 +884,28 @@ app.delete('/api/auth/sessions/:sessionId', authenticate, (req, res) => {
 
 app.delete('/api/auth/account', authenticate, async (req, res) => {
   try {
-    const { password } = req.body;
-    
-    if (!password) {
-      return res.status(400).json({ error: 'Password required to delete account' });
-    }
-    
     const user = users.find(u => u.id === req.user.id);
-    
-    const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) {
-      audit(req.user.id, 'ACCOUNT_DELETE_FAILED', req);
-      return res.status(401).json({ error: 'Incorrect password' });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Password-based accounts must confirm with their password. Google-only
+    // accounts (no password set) skip this check, since being authenticated
+    // via a valid session token is already sufficient proof for them - there's
+    // no password to check against.
+    if (user.password) {
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ error: 'Password required to delete account' });
+      }
+
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) {
+        audit(req.user.id, 'ACCOUNT_DELETE_FAILED', req);
+        return res.status(401).json({ error: 'Incorrect password' });
+      }
     }
     
     if (stripe && user.stripeSubscriptionId) {
@@ -905,10 +922,12 @@ app.delete('/api/auth/account', authenticate, async (req, res) => {
     users = users.filter(u => u.id !== userId);
     sessions = sessions.filter(s => s.userId !== userId);
     schedules = schedules.filter(s => s.userId !== userId);
+    favorites = favorites.filter(f => f.userId !== userId);
     
     saveData(USERS_FILE, users);
     saveData(SESSIONS_FILE, sessions);
     saveData(SCHEDULES_FILE, schedules);
+    saveData(FAVORITES_FILE, favorites);
     
     audit(null, 'ACCOUNT_DELETED', req, { deletedUserId: userId, email: userEmail });
     
