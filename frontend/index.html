@@ -7711,37 +7711,46 @@
     }
     
     // Check if user is logged in on page load
-    async function checkAuth() {
-      const token = getAuthToken();
-      if (!token) {
-        currentUser = null;
-        updateAuthUI();
-        return;
-      }
-      
-      try {
-        const response = await fetch(`${SCHEDULER_API}/api/auth/me`, {
-          headers: authHeaders()
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          currentUser = data.user;
-          updateAuthUI();
+    // Tracks the in-flight checkAuth() call, if any, so functions like
+    // upgradeToPro() can wait for it instead of reading currentUser before
+    // the initial auth check has actually finished resolving.
+    let authCheckPromise = null;
 
-          if (isPro()) {
-            loadSchedules();
+    async function checkAuth() {
+      authCheckPromise = (async () => {
+        const token = getAuthToken();
+        if (!token) {
+          currentUser = null;
+          updateAuthUI();
+          return;
+        }
+        
+        try {
+          const response = await fetch(`${SCHEDULER_API}/api/auth/me`, {
+            headers: authHeaders()
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            currentUser = data.user;
+            updateAuthUI();
+
+            if (isPro()) {
+              loadSchedules();
+            }
+          } else {
+            setAuthToken(null);
+            currentUser = null;
+            updateAuthUI();
           }
-        } else {
-          setAuthToken(null);
+        } catch (err) {
+          console.error('Auth check failed:', err);
           currentUser = null;
           updateAuthUI();
         }
-      } catch (err) {
-        console.error('Auth check failed:', err);
-        currentUser = null;
-        updateAuthUI();
-      }
+      })();
+
+      return authCheckPromise;
     }
     
     function updateAuthUI() {
@@ -8620,6 +8629,13 @@
     }
     
     async function upgradeToPro() {
+      // If the initial auth check on page load hasn't resolved yet, wait for
+      // it - otherwise currentUser can still be null even though the user is
+      // actually logged in (their token just hasn't been verified yet).
+      if (!currentUser && authCheckPromise) {
+        await authCheckPromise;
+      }
+
       if (!currentUser) {
         showAuthModal('signup');
         return;
