@@ -289,10 +289,6 @@ function authenticate(req, res, next) {
 }
 
 function requirePro(req, res, next) {
-  // TEMP: Bypass Pro check for testing - remove before production
-  return next();
-  
-  /*
   const user = users.find(u => u.id === req.user.id);
   
   if (!user || user.plan !== 'pro') {
@@ -301,7 +297,6 @@ function requirePro(req, res, next) {
   }
   
   next();
-  */
 }
 
 // ============ AUTH ROUTES ============
