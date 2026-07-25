@@ -133,10 +133,10 @@
     
     .auth-section,
     .user-section {
-      position: fixed;
+      position: absolute;
       top: 20px;
       right: 20px;
-      z-index: 1000;
+      z-index: 10;
     }
 
     /* Old Pro button, Log In button, and full profile pill are permanently hidden.
@@ -3654,79 +3654,6 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <!-- Auth Section - lives as a direct child of body, NOT inside .container/.header,
-       so it can never be affected by any ancestor's position/transform context
-       (which would otherwise break position:fixed and cause it to scroll with the page) -->
-  <div class="auth-section" id="authSection">
-    <button class="pro-info-btn" id="proInfoBtn" onclick="showProModal()">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-      </svg>
-      Pro
-    </button>
-    <button class="auth-btn login" id="loginBtnDesktop" onclick="showAuthModal('login')">Log In</button>
-    <button class="auth-btn signup" id="signupBtnDesktop" onclick="showAuthModal('signup')">Sign Up</button>
-    <button class="auth-mobile-trigger" id="signupBtnMobile" onclick="showAuthModal('signup')">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-      Sign up
-    </button>
-  </div>
-
-  <!-- User Section (shown when logged in) - same reasoning, direct body child -->
-  <div class="user-section" id="userSection">
-    <button class="user-btn upgrade" id="upgradeBtn" onclick="upgradeToPro()">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-      </svg>
-      Upgrade
-    </button>
-    <button class="user-btn manage" id="manageSubscriptionBtn" onclick="manageSubscription()" style="display: none;">
-      Manage
-    </button>
-    <div class="user-profile" id="userProfileDesktop" onclick="toggleUserMenu()">
-      <div class="user-avatar" id="userAvatar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
-        </svg>
-      </div>
-      <span class="user-plan free" id="userPlan">Free</span>
-      <svg class="user-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <polyline points="6 9 12 15 18 9"/>
-      </svg>
-    </div>
-    <button class="user-avatar-mobile" id="userAvatarMobile" onclick="toggleUserMenu()" aria-label="Account menu">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-        <circle cx="12" cy="7" r="4"/>
-      </svg>
-    </button>
-    <div class="user-dropdown" id="userDropdown">
-      <div class="user-dropdown-header">
-        <span class="user-dropdown-email" id="userEmail"></span>
-      </div>
-      <div class="user-dropdown-divider"></div>
-      <button class="user-dropdown-item" onclick="openProfilePage()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
-        </svg>
-        Profile
-      </button>
-      <button class="user-dropdown-item" onclick="logout()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
-        </svg>
-        Log out
-      </button>
-    </div>
-  </div>
-
   <div class="bg-gradient"></div>
   <div class="noise"></div>
 
@@ -3739,6 +3666,78 @@
       </div>
       <h1>Dispatchify</h1>
       <p class="subtitle">Schedule, send & automate Discord messages</p>
+
+      <!-- Auth Section - anchored to .header (position: relative), so it scrolls
+           away naturally with the header instead of staying fixed on screen. -->
+      <div class="auth-section" id="authSection">
+        <button class="pro-info-btn" id="proInfoBtn" onclick="showProModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Pro
+        </button>
+        <button class="auth-btn login" id="loginBtnDesktop" onclick="showAuthModal('login')">Log In</button>
+        <button class="auth-btn signup" id="signupBtnDesktop" onclick="showAuthModal('signup')">Sign Up</button>
+        <button class="auth-mobile-trigger" id="signupBtnMobile" onclick="showAuthModal('signup')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          Sign up
+        </button>
+      </div>
+
+      <!-- User Section (shown when logged in) - same reasoning -->
+      <div class="user-section" id="userSection">
+        <button class="user-btn upgrade" id="upgradeBtn" onclick="upgradeToPro()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Upgrade
+        </button>
+        <button class="user-btn manage" id="manageSubscriptionBtn" onclick="manageSubscription()" style="display: none;">
+          Manage
+        </button>
+        <div class="user-profile" id="userProfileDesktop" onclick="toggleUserMenu()">
+          <div class="user-avatar" id="userAvatar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+          <span class="user-plan free" id="userPlan">Free</span>
+          <svg class="user-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+        <button class="user-avatar-mobile" id="userAvatarMobile" onclick="toggleUserMenu()" aria-label="Account menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </button>
+        <div class="user-dropdown" id="userDropdown">
+          <div class="user-dropdown-header">
+            <span class="user-dropdown-email" id="userEmail"></span>
+          </div>
+          <div class="user-dropdown-divider"></div>
+          <button class="user-dropdown-item" onclick="openProfilePage()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            Profile
+          </button>
+          <button class="user-dropdown-item" onclick="logout()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+            Log out
+          </button>
+        </div>
+      </div>
     </header>
 
     <!-- Tabs -->
@@ -7688,7 +7687,7 @@
     
     // Check if user is Pro
     function isPro() {
-      return true; // TEMP: Testing Pro features - remove before production
+      return currentUser && currentUser.plan === 'pro';
     }
     
     // Get auth token from localStorage
@@ -7728,10 +7727,11 @@
         if (response.ok) {
           const data = await response.json();
           currentUser = data.user;
-          currentUser.plan = 'pro'; // TEMP: Force Pro for testing - remove before production
           updateAuthUI();
-          
-          loadSchedules(); // Always load schedules for testing
+
+          if (isPro()) {
+            loadSchedules();
+          }
         } else {
           setAuthToken(null);
           currentUser = null;
@@ -7760,16 +7760,7 @@
         authSection.style.display = 'none';
         userSection.style.display = 'flex';
         userEmail.textContent = currentUser.email;
-        
-        // TEMP: Force Pro UI for testing
-        userPlan.textContent = 'Pro';
-        userPlan.className = 'user-plan pro';
-        upgradeBtn.style.display = 'none';
-        manageBtn.style.display = 'inline-flex';
-        if (scheduleLoginPrompt) scheduleLoginPrompt.style.display = 'none';
-        if (scheduleUpgradePrompt) scheduleUpgradePrompt.style.display = 'none';
-        if (scheduleForm) scheduleForm.style.display = 'block';
-        /* ORIGINAL CODE - restore before production:
+
         if (currentUser.plan === 'pro') {
           userPlan.textContent = 'Pro';
           userPlan.className = 'user-plan pro';
@@ -7791,7 +7782,6 @@
           if (scheduleUpgradePrompt) scheduleUpgradePrompt.style.display = 'flex';
           if (scheduleForm) scheduleForm.style.display = 'none';
         }
-        */
       } else {
         authSection.style.display = 'flex';
         userSection.style.display = 'none';
