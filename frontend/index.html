@@ -28,10 +28,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-deep: #0d0f14;
-      --bg-surface: #141820;
-      --bg-elevated: #1a1f2a;
-      --bg-hover: #242b3a;
+      /* Retheme: Discord/Discohook palette instead of the original pure-black theme */
+      --bg-deep: #1e1f22;
+      --bg-surface: #2b2d31;
+      --bg-elevated: #313338;
+      --bg-hover: #35373c;
       --accent-primary: #5865f2;
       --accent-glow: rgba(88, 101, 242, 0.4);
       --accent-success: #23a55a;
@@ -39,7 +40,7 @@
       --accent-warning: #f0b232;
       --text-primary: #f2f3f5;
       --text-secondary: #b5bac1;
-      --text-muted: #6d7480;
+      --text-muted: #949ba4;
       --border: rgba(255, 255, 255, 0.06);
       --border-active: rgba(88, 101, 242, 0.5);
     }
@@ -1943,22 +1944,68 @@
       padding: 10px 0;
     }
 
-    .pro-modal-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 80px;
-      height: 80px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.1));
-      border-radius: 20px;
-      margin-bottom: 16px;
+    .pro-modal-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 4px 0;
+    }
+
+    .pro-modal-subtitle {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      margin: 0 0 20px 0;
+    }
+
+    .pro-compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pro-compare-table th {
+      text-align: center;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      padding: 6px 4px 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .pro-compare-table th.pro-col {
       color: #f59e0b;
     }
 
-    .pro-modal-content h2 {
-      font-size: 1.5rem;
+    .pro-compare-table td {
+      padding: 9px 4px;
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .pro-compare-table td.feat {
+      color: var(--text-secondary);
+    }
+
+    .pro-compare-table td.check {
+      text-align: center;
       color: var(--text-primary);
-      margin: 0 0 8px 0;
+      font-weight: 600;
+    }
+
+    .pro-compare-table td.check svg {
+      color: var(--accent-primary);
+    }
+
+    .pro-compare-table td.check.pro-col svg,
+    .pro-compare-table td.check.pro-col {
+      color: #f59e0b;
+    }
+
+    .pro-compare-table td.dash {
+      color: var(--text-muted);
+      font-weight: 400;
     }
 
     .pro-modal-price {
@@ -1973,11 +2020,6 @@
       color: #f59e0b;
     }
 
-    .pro-modal-content .pro-features-list {
-      margin: 0 0 24px 0;
-      padding: 0 20px;
-    }
-
     .pro-modal-actions {
       margin-bottom: 16px;
     }
@@ -1986,6 +2028,63 @@
       font-size: 0.75rem;
       color: var(--text-muted);
       margin: 0;
+    }
+
+    /* Upgrade Success Modal */
+    .upgrade-success-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, rgba(35, 165, 90, 0.2), rgba(35, 165, 90, 0.08));
+      border-radius: 50%;
+      color: var(--accent-success);
+      margin: 8px auto 20px;
+    }
+
+    .upgrade-success-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin: 0 0 8px 0;
+    }
+
+    .upgrade-success-sub {
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      margin: 0 0 20px 0;
+    }
+
+    .upgrade-success-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--bg-deep);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .upgrade-success-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .upgrade-success-item svg {
+      color: var(--accent-success);
+      flex-shrink: 0;
+    }
+
+    .upgrade-success-receipt {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin: 0 0 16px 0;
     }
 
     /* AI Generate Modal */
@@ -4828,6 +4927,38 @@
     </div>
   </div>
 
+  <!-- Upgrade Success Modal - shown after returning from a completed Stripe checkout -->
+  <div class="modal-overlay" id="upgradeSuccessModal">
+    <div class="modal" style="max-width: 400px; text-align: center;">
+      <div class="upgrade-success-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+      </div>
+      <h2 class="upgrade-success-title">You're Pro now! 🎉</h2>
+      <p class="upgrade-success-sub">Your payment went through and every Pro feature is unlocked.</p>
+
+      <div class="upgrade-success-list">
+        <div class="upgrade-success-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Scheduled &amp; recurring messages
+        </div>
+        <div class="upgrade-success-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Unlimited favorites, history &amp; bulk send
+        </div>
+        <div class="upgrade-success-item">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Webhook health checks &amp; timestamp tools
+        </div>
+      </div>
+
+      <p class="upgrade-success-receipt">A receipt has been sent to your email.</p>
+
+      <button class="btn primary" style="width: 100%;" onclick="closeUpgradeSuccessModal()">Start using Pro</button>
+    </div>
+  </div>
+
   <!-- Favorite Modal -->
   <div class="modal-overlay" id="favoriteModal">
     <div class="modal modal-large">
@@ -5144,29 +5275,72 @@
         </svg>
       </button>
       <div class="pro-modal-content">
-        <div class="pro-modal-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-          </svg>
-        </div>
-        <h2>Dispatchify Pro</h2>
+        <h2 class="pro-modal-title">Go Pro</h2>
+        <p class="pro-modal-subtitle">See exactly what unlocks</p>
+
+        <table class="pro-compare-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Free</th>
+              <th class="pro-col">Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="feat">Send messages</td>
+              <td class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+              <td class="check pro-col"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+            </tr>
+            <tr>
+              <td class="feat">Bulk send</td>
+              <td class="check">3</td>
+              <td class="check pro-col">∞</td>
+            </tr>
+            <tr>
+              <td class="feat">Favorites</td>
+              <td class="check">2</td>
+              <td class="check pro-col">∞</td>
+            </tr>
+            <tr>
+              <td class="feat">History</td>
+              <td class="check">5</td>
+              <td class="check pro-col">∞</td>
+            </tr>
+            <tr>
+              <td class="feat">Scheduled messages</td>
+              <td class="check dash">—</td>
+              <td class="check pro-col"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+            </tr>
+            <tr>
+              <td class="feat">Recurring posts</td>
+              <td class="check dash">—</td>
+              <td class="check pro-col"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+            </tr>
+            <tr>
+              <td class="feat">Timestamp generator</td>
+              <td class="check dash">—</td>
+              <td class="check pro-col"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+            </tr>
+            <tr>
+              <td class="feat">Webhook health checks</td>
+              <td class="check dash">—</td>
+              <td class="check pro-col"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+            </tr>
+          </tbody>
+        </table>
+
         <p class="pro-modal-price"><span class="price">$8</span>/month</p>
-        <ul class="pro-features-list">
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Schedule messages for any time</li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Recurring posts (hourly, daily, weekly)</li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Unlimited favorites</li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Unlimited message history</li>
-          <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Unlimited bulk webhooks</li>
-        </ul>
+
         <div class="pro-modal-actions">
-          <button class="btn primary" onclick="closeProModal(); showAuthModal('signup');" style="width: 100%; background: linear-gradient(135deg, #f59e0b, #d97706);">
+          <button class="btn primary" onclick="closeProModal(); upgradeToPro();" style="width: 100%; background: linear-gradient(135deg, #f59e0b, #d97706);">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
             </svg>
-            Get Started
+            Upgrade to Pro
           </button>
         </div>
-        <p class="pro-modal-note">Free features: Send messages, embeds, bulk send (3), favorites (2), history (5)</p>
+        <p class="pro-modal-note">Cancel anytime from your Profile page</p>
       </div>
     </div>
   </div>
@@ -6246,6 +6420,9 @@
       if (e.target.id === 'authModal') {
         closeAuthModal();
       }
+      if (e.target.id === 'upgradeSuccessModal') {
+        closeUpgradeSuccessModal();
+      }
     });
 
     // Close modal on Escape
@@ -6255,6 +6432,7 @@
         closeAIModal();
         closeProModal();
         closeAuthModal();
+        closeUpgradeSuccessModal();
       }
     });
 
@@ -8685,15 +8863,24 @@
       const params = new URLSearchParams(window.location.search);
       
       if (params.get('upgrade') === 'success') {
-        showToast('🎉 Welcome to Pro!', 'success');
-        // Re-check auth to get updated plan
-        checkAuth();
+        // Re-check auth to get updated plan, then show the full success modal
+        checkAuth().then(() => {
+          showUpgradeSuccessModal();
+        });
         // Clean URL
         window.history.replaceState({}, '', window.location.pathname);
       } else if (params.get('upgrade') === 'cancelled') {
         showToast('Upgrade cancelled', 'error');
         window.history.replaceState({}, '', window.location.pathname);
       }
+    }
+
+    function showUpgradeSuccessModal() {
+      document.getElementById('upgradeSuccessModal').classList.add('show');
+    }
+
+    function closeUpgradeSuccessModal() {
+      document.getElementById('upgradeSuccessModal').classList.remove('show');
     }
 
     // ============ SCHEDULING ============
