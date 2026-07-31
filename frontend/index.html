@@ -2030,17 +2030,12 @@
       margin: 0;
     }
 
-    /* Upgrade Success Modal */
-    .upgrade-success-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 64px;
-      height: 64px;
-      background: linear-gradient(135deg, rgba(35, 165, 90, 0.2), rgba(35, 165, 90, 0.08));
-      border-radius: 50%;
-      color: var(--accent-success);
-      margin: 8px auto 20px;
+    /* Upgrade Success Modal - emoji icon (from variation B) + comfortable
+       compact layout with a divider (from variation C) */
+    .upgrade-success-emoji {
+      font-size: 3rem;
+      line-height: 1;
+      margin: 4px 0 12px;
     }
 
     .upgrade-success-title {
@@ -2057,14 +2052,17 @@
       margin: 0 0 20px 0;
     }
 
+    .upgrade-success-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0 0 20px 0;
+    }
+
     .upgrade-success-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      background: var(--bg-deep);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 16px;
+      gap: 12px;
+      margin-bottom: 20px;
       text-align: left;
     }
 
@@ -2072,7 +2070,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       color: var(--text-secondary);
     }
 
@@ -4929,14 +4927,12 @@
 
   <!-- Upgrade Success Modal - shown after returning from a completed Stripe checkout -->
   <div class="modal-overlay" id="upgradeSuccessModal">
-    <div class="modal" style="max-width: 400px; text-align: center;">
-      <div class="upgrade-success-icon">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <polyline points="20 6 9 17 4 12"/>
-        </svg>
-      </div>
-      <h2 class="upgrade-success-title">You're Pro now! 🎉</h2>
+    <div class="modal" style="max-width: 420px; padding: 32px 28px; text-align: center;">
+      <div class="upgrade-success-emoji">🎉</div>
+      <h2 class="upgrade-success-title">You're Pro now!</h2>
       <p class="upgrade-success-sub">Your payment went through and every Pro feature is unlocked.</p>
+
+      <div class="upgrade-success-divider"></div>
 
       <div class="upgrade-success-list">
         <div class="upgrade-success-item">
