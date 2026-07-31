@@ -1,9 +1,17 @@
+<!-- BUILD: emoji-success-modal-v2 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dispatchify - Schedule & Send Discord Webhook Messages</title>
+
+  <!-- Cache control: prevents mobile Safari (and other browsers) from serving
+       a stale cached copy of this file after every deploy. Without this,
+       users can keep seeing an old version until they manually clear cache. -->
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   
   <!-- SEO Meta Tags -->
   <meta name="description" content="Schedule Discord messages, send bulk webhooks, and automate your server. Free webhook builder with embeds, variables, and message history. Pro features include scheduled & recurring messages.">
@@ -8859,6 +8867,11 @@
       const params = new URLSearchParams(window.location.search);
       
       if (params.get('upgrade') === 'success') {
+        // Force-hide any toast that might be showing or about to show, so
+        // nothing can appear alongside or instead of the success modal.
+        const existingToast = document.getElementById('toast');
+        if (existingToast) existingToast.classList.remove('show');
+
         // Re-check auth to get updated plan, then show the full success modal
         checkAuth().then(() => {
           showUpgradeSuccessModal();
@@ -8872,6 +8885,11 @@
     }
 
     function showUpgradeSuccessModal() {
+      // Belt-and-suspenders: hide toast again right before showing the modal,
+      // in case anything triggered one in the moment between checks.
+      const existingToast = document.getElementById('toast');
+      if (existingToast) existingToast.classList.remove('show');
+
       document.getElementById('upgradeSuccessModal').classList.add('show');
     }
 
