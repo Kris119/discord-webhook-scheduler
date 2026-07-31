@@ -1,0 +1,11 @@
+{
+  "name": "dispatchify-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "serve -s . -l $PORT --no-clipboard"
+  },
+  "dependencies": {
+    "serve": "^14.2.1"
+  }
+}

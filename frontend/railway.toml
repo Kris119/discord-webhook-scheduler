@@ -1,0 +1,8 @@
+[build]
+builder = "nixpacks"
+
+[deploy]
+startCommand = "npx serve -s . -l $PORT --no-clipboard"
+healthcheckPath = "/"
+healthcheckTimeout = 30
+restartPolicyType = "always"
