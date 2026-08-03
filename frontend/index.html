@@ -1749,6 +1749,12 @@
       color: white;
     }
 
+    .profile-cancel-notice {
+      font-size: 0.75rem;
+      color: var(--accent-warning);
+      margin-top: 6px;
+    }
+
     .profile-upgrade-btn,
     .profile-manage-btn {
       width: 100%;
@@ -4802,6 +4808,7 @@
           <div class="profile-overview-info">
             <div class="profile-overview-email" id="profileEmail">-</div>
             <span class="profile-plan-badge free" id="profilePlanBadge">Free Plan</span>
+            <div class="profile-cancel-notice" id="profileCancelNotice" style="display: none;"></div>
           </div>
         </div>
         <button class="btn primary profile-upgrade-btn" id="profileUpgradeBtn" onclick="showProModal()">
@@ -6473,6 +6480,19 @@
 
       document.getElementById('profileUpgradeBtn').style.display = isPro ? 'none' : 'flex';
       document.getElementById('profileManageBtn').style.display = isPro ? 'flex' : 'none';
+
+      // Show "Cancels on <date>" if the subscription is scheduled to end -
+      // it stays Pro/active until that date, so this is a heads-up, not an
+      // error state.
+      const cancelNotice = document.getElementById('profileCancelNotice');
+      if (isPro && currentUser.cancelAtPeriodEnd && currentUser.currentPeriodEnd) {
+        const endDate = new Date(currentUser.currentPeriodEnd);
+        const formatted = endDate.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+        cancelNotice.textContent = `Your subscription ends on ${formatted}`;
+        cancelNotice.style.display = 'block';
+      } else {
+        cancelNotice.style.display = 'none';
+      }
 
       // Avatar - use Google picture if available, otherwise the default icon stays
       const avatarEl = document.getElementById('profileAvatarLarge');
