@@ -3794,7 +3794,7 @@
 
       <!-- User Section (shown when logged in) - same reasoning -->
       <div class="user-section" id="userSection">
-        <button class="user-btn upgrade" id="upgradeBtn" onclick="upgradeToPro()">
+        <button class="user-btn upgrade" id="upgradeBtn" onclick="showProModal()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
           </svg>
@@ -4422,7 +4422,7 @@
           <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Unlimited favorites & history</li>
           <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Unlimited bulk send</li>
         </ul>
-        <button class="btn primary" onclick="upgradeToPro()" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+        <button class="btn primary" onclick="showProModal()" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
           </svg>
@@ -4804,7 +4804,7 @@
             <span class="profile-plan-badge free" id="profilePlanBadge">Free Plan</span>
           </div>
         </div>
-        <button class="btn primary profile-upgrade-btn" id="profileUpgradeBtn" onclick="upgradeToPro()">
+        <button class="btn primary profile-upgrade-btn" id="profileUpgradeBtn" onclick="showProModal()">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
           </svg>
@@ -6732,7 +6732,7 @@
       // Add upgrade banner if there are locked items
       if (!isProUser && reversedHistory.length > historyLimit) {
         html += `
-          <div class="history-upgrade-banner" onclick="upgradeToPro()">
+          <div class="history-upgrade-banner" onclick="showProModal()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
             </svg>
