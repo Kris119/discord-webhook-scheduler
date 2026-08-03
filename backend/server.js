@@ -434,7 +434,9 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
         plan: user.plan,
         name: user.googleName,
         picture: user.googlePicture,
-        hasPassword: !!user.password
+        hasPassword: !!user.password,
+        cancelAtPeriodEnd: !!user.cancelAtPeriodEnd,
+        currentPeriodEnd: user.currentPeriodEnd || null
       }
     });
   } catch (err) {
@@ -660,7 +662,9 @@ app.get('/api/auth/me', authenticate, (req, res) => {
         lastLoginAt: user.lastLoginAt,
         hasPassword: !!user.password,
         picture: user.googlePicture || null,
-        name: user.googleName || null
+        name: user.googleName || null,
+        cancelAtPeriodEnd: !!user.cancelAtPeriodEnd,
+        currentPeriodEnd: user.currentPeriodEnd || null
       }
     });
   } catch (err) {
@@ -1025,6 +1029,31 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       break;
     }
     
+    case 'customer.subscription.updated': {
+      const subscription = event.data.object;
+      const customerId = subscription.customer;
+
+      const user = users.find(u => u.stripeCustomerId === customerId);
+      if (user) {
+        // cancel_at_period_end is true the moment someone schedules a
+        // cancellation (e.g. via the billing portal) - the subscription
+        // stays active/Pro until current_period_end, then Stripe fires
+        // customer.subscription.deleted separately once it actually ends.
+        user.cancelAtPeriodEnd = !!subscription.cancel_at_period_end;
+        user.currentPeriodEnd = subscription.current_period_end
+          ? new Date(subscription.current_period_end * 1000).toISOString()
+          : null;
+        user.updatedAt = now;
+        saveData(USERS_FILE, users);
+        audit(user.id, 'SUBSCRIPTION_UPDATED', { ip: 'stripe-webhook' }, {
+          cancelAtPeriodEnd: user.cancelAtPeriodEnd,
+          currentPeriodEnd: user.currentPeriodEnd
+        });
+        console.log(`User ${user.id} subscription updated (cancelAtPeriodEnd: ${user.cancelAtPeriodEnd})`);
+      }
+      break;
+    }
+
     case 'customer.subscription.deleted': {
       const subscription = event.data.object;
       const customerId = subscription.customer;
@@ -1033,6 +1062,8 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       if (user) {
         user.plan = 'free';
         user.stripeSubscriptionId = null;
+        user.cancelAtPeriodEnd = false;
+        user.currentPeriodEnd = null;
         user.updatedAt = now;
         saveData(USERS_FILE, users);
         audit(user.id, 'SUBSCRIPTION_CANCELLED', { ip: 'stripe-webhook' });
