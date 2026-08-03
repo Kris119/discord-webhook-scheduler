@@ -5475,9 +5475,35 @@
       loadFavorites();
       setupAutoSave();
       updateCounterDisplay();
-      checkAuth();
+      const authPromise = checkAuth();
       checkUpgradeStatus();
       checkResetToken();
+
+      // Restore whichever tab/page the user was last on, so a page
+      // refresh/reload doesn't bounce them back to Compose. Skipped when
+      // returning from a Stripe checkout redirect, since checkUpgradeStatus()
+      // already owns navigation in that case.
+      const params = new URLSearchParams(window.location.search);
+      const isStripeRedirect = params.get('upgrade') === 'success' || params.get('upgrade') === 'cancelled';
+      const lastTab = localStorage.getItem('dispatchify_last_tab');
+      const validTabs = ['compose', 'bulk', 'scheduled', 'timestamp', 'favorites', 'history'];
+
+      if (isStripeRedirect) {
+        // leave navigation to checkUpgradeStatus()
+      } else if (lastTab === 'profile') {
+        // Profile needs currentUser populated first - wait for the auth
+        // check to resolve. If it turns out no one's logged in, just fall
+        // back to Compose instead of showing an empty/broken Profile page.
+        authPromise.then(() => {
+          if (currentUser) {
+            openProfilePage();
+          } else {
+            switchTab('compose');
+          }
+        });
+      } else if (lastTab && validTabs.includes(lastTab)) {
+        switchTab(lastTab);
+      }
     });
 
     // Favorites management
@@ -6422,6 +6448,10 @@
       const tabIndex = { compose: 1, bulk: 2, scheduled: 3, timestamp: 4, favorites: 5, history: 6 }[tab];
       document.querySelector(`.tab:nth-child(${tabIndex})`).classList.add('active');
       document.getElementById(`${tab}Tab`).classList.add('active');
+
+      // Remember the current tab so a page refresh/reload restores it
+      // instead of always landing back on Compose.
+      localStorage.setItem('dispatchify_last_tab', tab);
       
       // Refresh bulk send list when switching to it
       if (tab === 'bulk') {
@@ -6460,6 +6490,10 @@
       if (dropdown) dropdown.classList.remove('show');
       if (profile) profile.classList.remove('open');
       if (avatarMobile) avatarMobile.classList.remove('open');
+
+      // Remember this so a page refresh/reload restores Profile too, not
+      // just the regular tabs.
+      localStorage.setItem('dispatchify_last_tab', 'profile');
 
       populateProfilePage();
     }
