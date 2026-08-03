@@ -433,7 +433,8 @@ app.post('/api/auth/google', authLimiter, async (req, res) => {
         email: user.email,
         plan: user.plan,
         name: user.googleName,
-        picture: user.googlePicture
+        picture: user.googlePicture,
+        hasPassword: !!user.password
       }
     });
   } catch (err) {
