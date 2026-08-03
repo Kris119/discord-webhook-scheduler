@@ -4830,14 +4830,6 @@
           </div>
         </div>
 
-        <div class="profile-security-row" id="profileChangePasswordRow">
-          <div>
-            <div class="profile-security-label">Password</div>
-            <div class="profile-security-sub">Change your account password</div>
-          </div>
-          <button class="btn secondary" onclick="openChangePasswordModal()">Change</button>
-        </div>
-
         <div class="profile-security-row">
           <div>
             <div class="profile-security-label">Active sessions</div>
@@ -4870,38 +4862,6 @@
         </div>
         <button class="btn danger" onclick="openDeleteAccountModal()">Delete Account</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Change Password Modal -->
-  <div class="modal-overlay" id="changePasswordModal">
-    <div class="modal" style="max-width: 400px;">
-      <button class="modal-close" onclick="closeChangePasswordModal()">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-      <div class="modal-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-        </svg>
-        Change Password
-      </div>
-      <form onsubmit="handleChangePassword(event)">
-        <div class="auth-error" id="changePasswordError"></div>
-        <div class="input-group">
-          <label class="input-label">Current password</label>
-          <input type="password" id="currentPasswordInput" required>
-        </div>
-        <div class="input-group">
-          <label class="input-label">New password</label>
-          <input type="password" id="newPasswordInput" minlength="8" required>
-          <div class="password-hint">Min 8 chars, with uppercase, lowercase, and number</div>
-        </div>
-        <button type="submit" class="btn primary" style="width: 100%; margin-top: 8px;">Update Password</button>
-      </form>
     </div>
   </div>
 
@@ -6513,12 +6473,6 @@
 
       document.getElementById('profileUpgradeBtn').style.display = isPro ? 'none' : 'flex';
       document.getElementById('profileManageBtn').style.display = isPro ? 'flex' : 'none';
-
-      // Google-only accounts have no password - hide the change password option
-      const changePasswordRow = document.getElementById('profileChangePasswordRow');
-      if (changePasswordRow) {
-        changePasswordRow.style.display = currentUser.hasPassword === false ? 'none' : 'flex';
-      }
 
       // Avatar - use Google picture if available, otherwise the default icon stays
       const avatarEl = document.getElementById('profileAvatarLarge');
@@ -8709,53 +8663,6 @@
       }
     }
 
-    // ============ CHANGE PASSWORD ============
-
-    function openChangePasswordModal() {
-      document.getElementById('currentPasswordInput').value = '';
-      document.getElementById('newPasswordInput').value = '';
-      document.getElementById('changePasswordError').style.display = 'none';
-      document.getElementById('changePasswordModal').classList.add('show');
-    }
-
-    function closeChangePasswordModal() {
-      document.getElementById('changePasswordModal').classList.remove('show');
-    }
-
-    async function handleChangePassword(e) {
-      e.preventDefault();
-
-      const currentPassword = document.getElementById('currentPasswordInput').value;
-      const newPassword = document.getElementById('newPasswordInput').value;
-      const errorEl = document.getElementById('changePasswordError');
-      errorEl.style.display = 'none';
-
-      try {
-        const response = await fetch(`${SCHEDULER_API}/api/auth/change-password`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...authHeaders()
-          },
-          body: JSON.stringify({ currentPassword, newPassword })
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-          closeChangePasswordModal();
-          showToast('Password updated', 'success');
-        } else {
-          errorEl.textContent = data.error || 'Failed to update password';
-          errorEl.style.display = 'block';
-        }
-      } catch (err) {
-        console.error('Change password error:', err);
-        errorEl.textContent = 'Could not connect to server';
-        errorEl.style.display = 'block';
-      }
-    }
-
     // ============ DELETE ACCOUNT ============
 
     function openDeleteAccountModal() {
@@ -8772,10 +8679,11 @@
       errorEl.style.display = 'none';
 
       // Password-based accounts need to confirm with their password.
-      // Google-only accounts (currentUser.hasPassword === false) skip straight
-      // to deletion since there's no password to check.
+      // Only prompt when hasPassword is explicitly true - if it's false,
+      // undefined, or missing (e.g. from an older/incomplete auth response),
+      // treat it as no password rather than wrongly demanding one.
       let password = null;
-      if (currentUser && currentUser.hasPassword !== false) {
+      if (currentUser && currentUser.hasPassword === true) {
         password = prompt('Enter your password to confirm account deletion:');
         if (!password) return;
       }
