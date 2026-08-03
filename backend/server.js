@@ -1039,9 +1039,17 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
         // cancellation (e.g. via the billing portal) - the subscription
         // stays active/Pro until current_period_end, then Stripe fires
         // customer.subscription.deleted separately once it actually ends.
+        //
+        // Newer Stripe API versions moved current_period_end off the
+        // top-level subscription object and onto each subscription item
+        // instead, so it must be read from there (falls back to the
+        // top-level field for older API versions/accounts that still use it).
+        const periodEnd = subscription.current_period_end
+          || subscription.items?.data?.[0]?.current_period_end;
+
         user.cancelAtPeriodEnd = !!subscription.cancel_at_period_end;
-        user.currentPeriodEnd = subscription.current_period_end
-          ? new Date(subscription.current_period_end * 1000).toISOString()
+        user.currentPeriodEnd = periodEnd
+          ? new Date(periodEnd * 1000).toISOString()
           : null;
         user.updatedAt = now;
         saveData(USERS_FILE, users);
